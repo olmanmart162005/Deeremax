@@ -25,3 +25,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Resultados de pruebas
+test-results/
+capturas/
+__pycache__/
+*.pyc

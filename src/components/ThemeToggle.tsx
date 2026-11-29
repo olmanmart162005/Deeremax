@@ -1,56 +1,36 @@
 import React, { useEffect, useState } from 'react'
-import { Sun, Moon } from 'lucide-react'
+import { Monitor, Moon, Sun } from 'lucide-react'
+import { guardarPreferenciaTema, leerPreferenciaTema, type ModoTema } from '../lib/tema'
 
-export type ModoTema = 'light' | 'dark' | 'auto'
+const SIGUIENTE: Record<ModoTema, ModoTema> = { light: 'dark', dark: 'auto', auto: 'light' }
+const ETIQUETA: Record<ModoTema, string> = { light: 'Claro', dark: 'Oscuro', auto: 'Automático' }
 
 export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }) => {
-  const [tema, setTema] = useState<ModoTema>(() => {
-    try {
-      const guardado = localStorage.getItem('deeremax_theme_preference') as ModoTema
-      return guardado || 'light'
-    } catch {
-      return 'light'
-    }
-  })
+  const [tema, setTema] = useState<ModoTema>(leerPreferenciaTema)
 
   useEffect(() => {
-    const root = document.documentElement
-
-    const aplicarTema = (mode: ModoTema) => {
-      if (mode === 'dark') {
-        root.classList.add('dark')
-      } else if (mode === 'light') {
-        root.classList.remove('dark')
-      } else {
-        const prefiereOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches
-        if (prefiereOscuro) root.classList.add('dark')
-        else root.classList.remove('dark')
-      }
-    }
-
-    aplicarTema(tema)
-    try {
-      localStorage.setItem('deeremax_theme_preference', tema)
-    } catch {
-      // ignore
-    }
-  }, [tema])
+    const sync = (e: Event) => setTema((e as CustomEvent<ModoTema>).detail)
+    window.addEventListener('deeremax:tema', sync)
+    return () => window.removeEventListener('deeremax:tema', sync)
+  }, [])
 
   const alternar = () => {
-    if (tema === 'light') setTema('dark')
-    else if (tema === 'dark') setTema('light')
-    else setTema('light')
+    const siguiente = SIGUIENTE[tema]
+    setTema(siguiente)
+    guardarPreferenciaTema(siguiente)
   }
+
+  const Icono = tema === 'dark' ? Moon : tema === 'light' ? Sun : Monitor
 
   return (
     <button
       type="button"
       className={`theme-toggle-btn ghost ${className}`}
       onClick={alternar}
-      title={`Modo actual: ${tema === 'dark' ? 'Oscuro' : 'Claro'}. Clic para cambiar.`}
-      aria-label="Cambiar tema claro / oscuro"
+      title={`Tema: ${ETIQUETA[tema]}. Cambiar a ${ETIQUETA[SIGUIENTE[tema]]}.`}
+      aria-label={`Tema actual ${ETIQUETA[tema]}. Cambiar a ${ETIQUETA[SIGUIENTE[tema]]}`}
     >
-      {tema === 'dark' ? <Moon size={16} className="text-amber-300" /> : <Sun size={16} className="text-amber-500" />}
+      <Icono size={17} aria-hidden="true" />
     </button>
   )
 }

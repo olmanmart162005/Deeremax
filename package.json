@@ -10,24 +10,23 @@
     "prebuild": "npm run generate:pwa-icons",
     "generate:pwa-icons": "node scripts/generate-pwa-icons.mjs",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "python tests/e2e/test_deeremax.py",
+    "verificar:seguridad": "node scripts/verificar-seguridad-publica.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.7",
     "@tanstack/react-query": "^5.101.2",
-    "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "exceljs": "^4.4.0",
     "framer-motion": "^12.42.2",
-    "html-to-image": "^1.11.13",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.25.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-router-dom": "^7.18.1",
-    "recharts": "^3.9.2",
-    "xlsx": "^0.18.5"
+    "recharts": "^3.9.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -44,12 +43,13 @@
     "lru-cache": "^11.5.2",
     "png-to-ico": "^3.0.0",
     "postcss": "^8.5.20",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "string.prototype.matchall": "^4.0.12",
     "tailwindcss": "^3.4.13",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.62.0",
     "vite": "^8.1.1",
-    "vite-plugin-pwa": "^1.0.0"
+    "vite-plugin-pwa": "^1.0.0",
+    "vitest": "^4.1.12"
   }
 }

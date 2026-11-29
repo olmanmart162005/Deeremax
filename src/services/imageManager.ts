@@ -25,7 +25,6 @@ const MIMES_PERMITIDOS = [
   'image/png',
   'image/webp',
   'image/gif',
-  'image/svg+xml',
 ]
 
 /**
@@ -74,11 +73,7 @@ export const validarMagicBytes = async (file: File): Promise<{ esValido: boolean
       return { esValido: true, formato: 'image/webp' }
     }
 
-    // SVG: <svg o <?xml
-    const textoInicio = new TextDecoder().decode(bytes).trim().toLowerCase()
-    if (textoInicio.startsWith('<svg') || textoInicio.startsWith('<?xml')) {
-      return { esValido: true, formato: 'image/svg+xml' }
-    }
+    // SVG no se admite: puede contener JavaScript embebido (XSS almacenado).
 
     return { esValido: false }
   } catch (err) {
@@ -109,7 +104,7 @@ export const validarImagenArchivo = async (
   if (!MIMES_PERMITIDOS.includes(file.type.toLowerCase())) {
     return {
       esValido: false,
-      error: 'Formato no soportado. Formatos admitidos: JPG, PNG, WebP, GIF y SVG.',
+      error: 'Formato no soportado. Formatos admitidos: JPG, PNG, WebP y GIF.',
     }
   }
 

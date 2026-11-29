@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // La app controla el tema con la clase `dark` en <html> (claro / oscuro / automático).
+  darkMode: 'class',
   corePlugins: {
     preflight: false,
   },

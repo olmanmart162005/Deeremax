@@ -934,7 +934,7 @@ label {
 
 .auditoria-tipo-export {
   background: #eff6ff;
-  color: #1d4ed8;
+  color: var(--brand);
   border-color: #bfdbfe;
 }
 
@@ -1634,7 +1634,7 @@ tbody tr:nth-child(even):hover {
   border-radius: 10px;
   border: 1px solid #bfdbfe;
   background: #dbeafe;
-  color: #1d4ed8;
+  color: var(--brand);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -2903,9 +2903,9 @@ tbody tr:nth-child(even):hover {
    DARK MODE THEME VARIABLES & OVERRIDES
    ============================================================================== */
 html.dark {
-  --gray-50: #0f172a;
-  --gray-100: #1e293b;
-  --gray-200: #334155;
+  --gray-50: var(--surface-base);
+  --gray-100: var(--surface-hover);
+  --gray-200: var(--border-subtle);
   --gray-300: #475569;
   --gray-400: #64748b;
   --gray-500: #94a3b8;
@@ -2913,9 +2913,9 @@ html.dark {
   --gray-700: #e2e8f0;
   --gray-800: #f1f5f9;
   --gray-900: #f8fafc;
-  --blanco: #0f172a;
-  --suave: #1e293b;
-  --linea: #334155;
+  --blanco: var(--surface-base);
+  --suave: var(--surface-hover);
+  --linea: var(--border-subtle);
   --tinta: #f8fafc;
   --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
   --shadow-sm: 0 8px 24px -18px rgba(0, 0, 0, 0.7);
@@ -2934,12 +2934,12 @@ html.dark body {
 html.dark .barra-superior {
   background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--surface-hover);
 }
 
 html.dark .menu-lateral {
   background: #0b131f;
-  border-right: 1px solid #1e293b;
+  border-right: 1px solid var(--surface-hover);
 }
 
 html.dark .tarjeta-panel,
@@ -2948,33 +2948,33 @@ html.dark .tarjeta-productor,
 html.dark .modal,
 html.dark .login-card,
 html.dark .dashboard-hero {
-  background: #0f172a;
-  border-color: #1e293b;
+  background: var(--surface-base);
+  border-color: var(--surface-hover);
   color: #f8fafc;
 }
 
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background: #1e293b;
-  border-color: #334155;
+  background: var(--surface-hover);
+  border-color: var(--border-subtle);
   color: #f8fafc;
 }
 
 html.dark button.ghost {
-  background: #1e293b;
-  border-color: #334155;
+  background: var(--surface-hover);
+  border-color: var(--border-subtle);
   color: #e2e8f0;
 }
 
 html.dark button.ghost:hover {
-  background: #334155;
+  background: var(--border-subtle);
   border-color: #475569;
 }
 
 html.dark .dashboard-kpi-card {
-  background: #0f172a;
-  border-color: #1e293b;
+  background: var(--surface-base);
+  border-color: var(--surface-hover);
 }
 
 html.dark .dashboard-kpi-card:hover {
@@ -2983,13 +2983,13 @@ html.dark .dashboard-kpi-card:hover {
 }
 
 html.dark .responsive-table th {
-  background: #1e293b;
+  background: var(--surface-hover);
   color: #cbd5e1;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 html.dark .responsive-table td {
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--surface-hover);
   color: #e2e8f0;
 }
 
@@ -2998,20 +2998,20 @@ html.dark .responsive-table tr:hover td {
 }
 
 html.dark .reporte-general-ejecutivo {
-  background: #0f172a;
-  border-color: #1e293b;
+  background: var(--surface-base);
+  border-color: var(--surface-hover);
   color: #f8fafc;
 }
 
 html.dark .reporte-general-head {
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  border-color: #334155;
+  background: linear-gradient(180deg, var(--surface-hover) 0%, var(--surface-base) 100%);
+  border-color: var(--border-subtle);
   color: #f8fafc;
 }
 
 html.dark .reporte-general-head .dm-logo {
   background: #ffffff;
-  border-color: #334155;
+  border-color: var(--border-subtle);
   padding: 4px;
 }
 
@@ -3028,8 +3028,8 @@ html.dark .reporte-general-head p {
 }
 
 html.dark .reporte-general-resumen > div {
-  background: #1e293b;
-  border-color: #334155;
+  background: var(--surface-hover);
+  border-color: var(--border-subtle);
 }
 
 html.dark .reporte-general-resumen strong {
@@ -3037,25 +3037,25 @@ html.dark .reporte-general-resumen strong {
 }
 
 html.dark .tabla-general-ejecutiva tfoot th {
-  background: #1e293b;
+  background: var(--surface-hover);
   color: #f8fafc;
-  border-top: 2px solid #334155;
+  border-top: 2px solid var(--border-subtle);
 }
 
 html.dark .tabla-wrap,
 html.dark table,
 html.dark .responsive-table {
-  background: #0f172a !important;
+  background: var(--surface-base) !important;
   color: #f1f5f9 !important;
-  border-color: #1e293b !important;
+  border-color: var(--surface-hover) !important;
 }
 
 html.dark thead th,
 html.dark table thead th,
 html.dark .responsive-table thead th {
-  background: #1e293b !important;
+  background: var(--surface-hover) !important;
   color: #cbd5e1 !important;
-  border-bottom: 1px solid #334155 !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
 }
 
 html.dark th,
@@ -3064,14 +3064,14 @@ html.dark table th,
 html.dark table td,
 html.dark .responsive-table th,
 html.dark .responsive-table td {
-  border-bottom: 1px solid #1e293b !important;
+  border-bottom: 1px solid var(--surface-hover) !important;
   color: #f1f5f9 !important;
 }
 
 html.dark tbody tr,
 html.dark table tbody tr,
 html.dark .responsive-table tbody tr {
-  background: #0f172a !important;
+  background: var(--surface-base) !important;
 }
 
 html.dark tbody tr td,
@@ -3084,13 +3084,13 @@ html.dark .responsive-table tbody tr td {
 html.dark tbody tr:nth-child(even),
 html.dark table tbody tr:nth-child(even),
 html.dark .responsive-table tbody tr:nth-child(even) {
-  background: #131c2e !important;
+  background: var(--surface-sunken) !important;
 }
 
 html.dark tbody tr:nth-child(even) td,
 html.dark table tbody tr:nth-child(even) td,
 html.dark .responsive-table tbody tr:nth-child(even) td {
-  background: #131c2e !important;
+  background: var(--surface-sunken) !important;
   color: #f1f5f9 !important;
 }
 
@@ -3100,7 +3100,7 @@ html.dark .responsive-table tbody tr:hover,
 html.dark tbody tr:nth-child(even):hover,
 html.dark table tbody tr:nth-child(even):hover,
 html.dark .responsive-table tbody tr:nth-child(even):hover {
-  background: #18283b !important;
+  background: var(--surface-hover) !important;
 }
 
 html.dark tbody tr:hover td,
@@ -3109,7 +3109,7 @@ html.dark .responsive-table tbody tr:hover td,
 html.dark tbody tr:nth-child(even):hover td,
 html.dark table tbody tr:nth-child(even):hover td,
 html.dark .responsive-table tbody tr:nth-child(even):hover td {
-  background: #18283b !important;
+  background: var(--surface-hover) !important;
   color: #ffffff !important;
 }
 
@@ -3126,8 +3126,8 @@ html.dark .estado-bajo {
 }
 
 html.dark .periodo-semanal-card {
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  border-color: #334155;
+  background: linear-gradient(180deg, var(--surface-hover) 0%, var(--surface-base) 100%);
+  border-color: var(--border-subtle);
 }
 
 html.dark .periodo-semanal-contenido p {
@@ -3135,8 +3135,8 @@ html.dark .periodo-semanal-contenido p {
 }
 
 html.dark .observaciones-reporte {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: var(--surface-hover) !important;
+  border-color: var(--border-subtle) !important;
   color: #f8fafc !important;
   border-radius: 12px;
 }
@@ -3145,23 +3145,23 @@ html.dark .observaciones-reporte {
    DARK MODE HOJA REPORTE (REPORTE DE EMPAQUE POR PRODUCTOR)
    ============================================================================== */
 html.dark .hoja-reporte {
-  background: #0f172a !important;
-  border-color: #1e293b !important;
+  background: var(--surface-base) !important;
+  border-color: var(--surface-hover) !important;
   color: #f8fafc !important;
   box-shadow: 0 4px 24px -6px rgba(0, 0, 0, 0.6) !important;
   border-radius: 20px;
 }
 
 html.dark .cabecera-excel {
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
-  border-color: #334155 !important;
+  background: linear-gradient(180deg, var(--surface-hover) 0%, var(--surface-base) 100%) !important;
+  border-color: var(--border-subtle) !important;
   border-radius: 14px;
 }
 
 html.dark .cabecera-excel .dm-logo,
 html.dark .cabecera-hoja .dm-logo {
   background: #ffffff !important;
-  border-color: #334155 !important;
+  border-color: var(--border-subtle) !important;
   padding: 4px;
   border-radius: 8px;
 }
@@ -3194,7 +3194,7 @@ html.dark .fecha-generacion-reporte {
 }
 
 html.dark .tabla-excel {
-  border-color: #334155 !important;
+  border-color: var(--border-subtle) !important;
 }
 
 html.dark .tabla-excel thead th {
@@ -3205,20 +3205,20 @@ html.dark .tabla-excel thead th {
 
 html.dark .tabla-excel td,
 html.dark .tabla-excel th {
-  border-color: #334155 !important;
+  border-color: var(--border-subtle) !important;
   color: #f1f5f9 !important;
 }
 
 html.dark .tabla-excel tbody td {
-  background: #0f172a !important;
+  background: var(--surface-base) !important;
 }
 
 html.dark .tabla-excel tbody tr:nth-child(even) td {
-  background: #131c2e !important;
+  background: var(--surface-sunken) !important;
 }
 
 html.dark .tabla-excel tbody tr:hover td {
-  background: #18283b !important;
+  background: var(--surface-hover) !important;
 }
 
 html.dark .tabla-excel tfoot th {
@@ -3229,7 +3229,7 @@ html.dark .tabla-excel tfoot th {
 
 html.dark .total-empacado-excel {
   border-color: #78350f !important;
-  background: #1e293b !important;
+  background: var(--surface-hover) !important;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -3418,8 +3418,8 @@ html.dark .total-empacado-excel strong {
 }
 
 html.dark .biometric-user-chip {
-  background: #1e293b;
-  border-color: #334155;
+  background: var(--surface-hover);
+  border-color: var(--border-subtle);
 }
 
 .biometric-user-info {
@@ -3431,7 +3431,7 @@ html.dark .biometric-user-chip {
   font-size: 1.05rem;
   font-weight: 700;
   margin: 0;
-  color: #0f172a;
+  color: var(--surface-base);
 }
 
 html.dark .biometric-user-name {
@@ -3647,7 +3647,7 @@ html.dark .biometria-icon-pulse-core {
 .modal-biometria-title {
   font-size: 1.25rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--surface-base);
   margin: 0 0 6px 0;
 }
 
@@ -3679,8 +3679,8 @@ html.dark .modal-biometria-desc {
 }
 
 html.dark .biometria-features-card {
-  background: #1e293b;
-  border-color: #334155;
+  background: var(--surface-hover);
+  border-color: var(--border-subtle);
 }
 
 .biometria-feature-item {
@@ -3692,7 +3692,7 @@ html.dark .biometria-features-card {
 .biometria-feature-item strong {
   display: block;
   font-size: 0.82rem;
-  color: #1e293b;
+  color: var(--surface-hover);
 }
 
 html.dark .biometria-feature-item strong {
@@ -3756,15 +3756,15 @@ html.dark .biometria-privacy-note {
   align-items: center;
   justify-content: center;
   background: #ffffff;
-  color: #334155;
+  color: var(--border-subtle);
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 html.dark .boton-notificaciones {
-  background: #1e293b;
+  background: var(--surface-hover);
   color: #e2e8f0;
-  border-color: #334155;
+  border-color: var(--border-subtle);
 }
 
 .notificaciones-badge {
@@ -3786,7 +3786,7 @@ html.dark .boton-notificaciones {
 }
 
 html.dark .notificaciones-badge {
-  border-color: #0f172a;
+  border-color: var(--surface-base);
 }
 
 .notificaciones-dropdown {
@@ -3818,8 +3818,8 @@ html.dark .notificaciones-badge {
 }
 
 html.dark .notificaciones-dropdown {
-  background: #0f172a;
-  border-color: #1e293b;
+  background: var(--surface-base);
+  border-color: var(--surface-hover);
   box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
 }
 
@@ -3832,7 +3832,7 @@ html.dark .notificaciones-dropdown {
 }
 
 html.dark .notificaciones-header {
-  border-bottom-color: #1e293b;
+  border-bottom-color: var(--surface-hover);
 }
 
 /* ==============================================================================
@@ -3922,8 +3922,8 @@ html.dark .seguridad-status-pill {
 }
 
 html.dark .seguridad-kpi-box {
-  background: #0f172a;
-  border-color: #1e293b;
+  background: var(--surface-base);
+  border-color: var(--surface-hover);
 }
 
 .btn-registrar-dispositivo {
@@ -3964,7 +3964,7 @@ html.dark .seguridad-kpi-box {
 
   html.dark .bottom-navigation-bar {
     background: rgba(15, 23, 42, 0.98);
-    border-top-color: #1e293b;
+    border-top-color: var(--surface-hover);
     box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.4);
   }
 

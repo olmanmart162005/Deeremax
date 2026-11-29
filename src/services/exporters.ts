@@ -1,36 +1,80 @@
-import jsPDF from 'jspdf'
-import * as XLSX from 'xlsx'
-import { capturarElementoPngCanvas, exportElementToPng } from './exportPng'
+/**
+ * Exportaciones genéricas (CSV, Excel, PDF, PNG).
+ * Las librerías pesadas (exceljs, jspdf, html2canvas) se cargan bajo demanda
+ * para no penalizar la carga inicial de la aplicación.
+ */
 
-export { exportElementToPng }
-
-export const exportRowsToCsv = (rows: string[][], fileName: string) => {
-  const csv = rows.map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\n')
-  const blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8;' })
+const descargarBlob = (blob: Blob, fileName: string) => {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = fileName
+  document.body.appendChild(anchor)
   anchor.click()
-  URL.revokeObjectURL(url)
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export const exportRowsToExcel = (
+/**
+ * Escapa una celda CSV (RFC 4180) y neutraliza la inyección de fórmulas
+ * (CSV/Formula Injection, OWASP): valores que comienzan con = + - @ tab o CR
+ * se prefijan con un apóstrofo para que Excel no los ejecute.
+ * Los números puros (incluidos negativos) se conservan.
+ */
+export const escaparCeldaCsv = (valor: unknown): string => {
+  let texto = valor === null || valor === undefined ? '' : String(valor)
+  const esNumero = /^-?\d+(\.\d+)?$/.test(texto)
+  if (!esNumero && /^[=+\-@\t\r]/.test(texto)) {
+    texto = `'${texto}`
+  }
+  return `"${texto.replace(/"/g, '""')}"`
+}
+
+export const construirCsv = (rows: unknown[][]): string =>
+  rows.map((row) => row.map(escaparCeldaCsv).join(',')).join('\r\n')
+
+export const exportRowsToCsv = (rows: unknown[][], fileName: string) => {
+  descargarBlob(new Blob([`\uFEFF${construirCsv(rows)}`], { type: 'text/csv;charset=utf-8;' }), fileName)
+}
+
+export const exportRowsToExcel = async (
   rows: Array<Record<string, string | number>>,
   fileName: string,
   sheetName = 'Reportes',
 ) => {
-  const worksheet = XLSX.utils.json_to_sheet(rows)
-  const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
-  XLSX.writeFile(workbook, fileName)
+  const { default: ExcelJS } = await import('exceljs')
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'DeereMax'
+  workbook.created = new Date()
+  const sheet = workbook.addWorksheet(sheetName.slice(0, 31))
+  const columnas = rows.length > 0 ? Object.keys(rows[0]) : []
+  sheet.columns = columnas.map((key) => ({ header: key, key, width: Math.max(12, Math.min(48, key.length + 4)) }))
+  rows.forEach((row) => {
+    // Neutraliza fórmulas en texto: exceljs escribe strings como texto, nunca como fórmula.
+    sheet.addRow(row)
+  })
+  const header = sheet.getRow(1)
+  header.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } }
+  sheet.views = [{ state: 'frozen', ySplit: 1 }]
+
+  const buffer = await workbook.xlsx.writeBuffer()
+  descargarBlob(
+    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    fileName,
+  )
 }
 
 export const exportElementToImage = async (element: HTMLElement, fileName: string) => {
+  const { exportElementToPng } = await import('./exportPng')
   await exportElementToPng(element, fileName)
 }
 
 export const exportElementToPdf = async (element: HTMLElement, fileName: string) => {
+  const [{ capturarElementoPngCanvas }, { default: jsPDF }] = await Promise.all([
+    import('./exportPng'),
+    import('jspdf'),
+  ])
   const canvas = await capturarElementoPngCanvas(element, { scale: 3 })
   const imageData = canvas.toDataURL('image/png', 1)
 
@@ -44,15 +88,11 @@ export const exportElementToPdf = async (element: HTMLElement, fileName: string)
   const ratio = canvas.width / canvas.height
   let drawWidth = maxWidth
   let drawHeight = drawWidth / ratio
-
   if (drawHeight > maxHeight) {
     drawHeight = maxHeight
     drawWidth = drawHeight * ratio
   }
 
-  const x = (pdfWidth - drawWidth) / 2
-  const y = (pdfHeight - drawHeight) / 2
-  pdf.addImage(imageData, 'PNG', x, y, drawWidth, drawHeight)
-
+  pdf.addImage(imageData, 'PNG', (pdfWidth - drawWidth) / 2, (pdfHeight - drawHeight) / 2, drawWidth, drawHeight)
   pdf.save(fileName)
 }

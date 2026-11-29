@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ShieldCheck } from 'lucide-react'
 import { Logo } from './Logo'
@@ -6,13 +6,20 @@ import { Logo } from './Logo'
 export interface SplashScreenProps {
   onFinish: () => void
   duration?: number
+  /** Variante de temporada: agrega un detalle dorado sin alterar el logotipo. */
+  navidad?: boolean
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, duration = 1400 }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, duration = 1100, navidad = false }) => {
   const [progress, setProgress] = useState(0)
   const [isVisible, setIsVisible] = useState(true)
+  const onFinishRef = useRef(onFinish)
+  useEffect(() => {
+    onFinishRef.current = onFinish
+  }, [onFinish])
 
   useEffect(() => {
+    const timers: number[] = []
     const startTime = performance.now()
 
     const updateProgress = (now: number) => {
@@ -20,25 +27,31 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, duration =
       const currentProgress = Math.min(100, Math.floor((elapsed / duration) * 100))
       setProgress(currentProgress)
 
-      if (elapsed < duration) {
-        requestAnimationFrame(updateProgress)
-      } else {
-        setTimeout(() => {
-          setIsVisible(false)
-          setTimeout(onFinish, 400)
-        }, 150)
+      if (elapsed >= duration) {
+        timers.push(
+          window.setTimeout(() => {
+            setIsVisible(false)
+            timers.push(window.setTimeout(() => onFinishRef.current(), 350))
+          }, 120),
+        )
       }
     }
 
-    const rafId = requestAnimationFrame(updateProgress)
-    return () => cancelAnimationFrame(rafId)
-  }, [duration, onFinish])
+    let rafId = requestAnimationFrame(function loop(now) {
+      updateProgress(now)
+      if (now - startTime < duration) rafId = requestAnimationFrame(loop)
+    })
+    return () => {
+      cancelAnimationFrame(rafId)
+      timers.forEach((t) => window.clearTimeout(t))
+    }
+  }, [duration])
 
   return (
     <AnimatePresence>
       {isVisible && (
         <motion.div
-          className="splash-screen"
+          className={`splash-screen ${navidad ? 'splash-navidad' : ''}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.02 }}
@@ -57,6 +70,18 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, duration =
             transition={{ duration: 0.5, ease: 'easeOut' }}
           >
             <div className="splash-logo-wrapper">
+              {navidad && (
+                <motion.svg
+                  className="splash-estrella"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  initial={{ opacity: 0, scale: 0.4, y: 6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ delay: 0.25, duration: 0.5, ease: 'easeOut' }}
+                >
+                  <path d="M12 1.8l2.6 6.6 7 .5-5.4 4.5 1.8 6.9L12 16.6l-6 3.7 1.8-6.9L2.4 8.9l7-.5z" />
+                </motion.svg>
+              )}
               <motion.div
                 className="splash-logo-ring"
                 animate={{ rotate: 360 }}
@@ -74,7 +99,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, duration =
               transition={{ delay: 0.2, duration: 0.4 }}
             >
               <h1 className="splash-title">DEEREMAX</h1>
-              <p className="splash-subtitle">Control Operativo · Gestión Empresarial</p>
+              <p className="splash-subtitle">
+                {navidad ? 'Felices fiestas · Temporada 2026' : 'Control Operativo · Gestión Empresarial'}
+              </p>
             </motion.div>
 
             <div className="splash-progress-container">
@@ -86,7 +113,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, duration =
               </div>
               <div className="splash-security-tag">
                 <ShieldCheck size={13} className="text-emerald-400" />
-                <span>Acceso Seguro Encriptado</span>
+                <span>Conexión segura</span>
               </div>
             </div>
           </motion.div>

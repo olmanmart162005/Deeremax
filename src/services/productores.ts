@@ -23,7 +23,7 @@ export const estaActivo = (productor: Productor) => {
 export const guardarProductor = async (
   productorId: string | null,
   payload: PayloadProductor,
-  rolSolicitante: RolUsuario = 'Operador',
+  rolSolicitante: RolUsuario | null,
 ) => {
   // Validación estricta: Juan Carlos (Supervisor) no puede guardar ni modificar productores
   validarPermisoEscritura(rolSolicitante, productorId ? 'editar este productor' : 'crear nuevos productores')
@@ -56,7 +56,7 @@ export const guardarProductor = async (
 export const actualizarEstadoProductor = async (
   productor: Productor,
   activo: boolean,
-  rolSolicitante: RolUsuario = 'Operador',
+  rolSolicitante: RolUsuario | null,
 ) => {
   // Validación estricta: Juan Carlos (Supervisor) no puede cambiar el estado de productores
   validarPermisoEscritura(rolSolicitante, 'cambiar el estado del productor')
