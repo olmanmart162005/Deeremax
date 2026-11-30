@@ -299,7 +299,7 @@ export const generarCsv = (doc: ReporteDocumento): Blob => {
     typeof v === 'number' ? (doc.columnas[i].tipo === 'decimal' ? v.toFixed(2) : String(Math.round(v))) : formatearCelda(v, 'texto')
   const filas = doc.filas.map((f) => f.map(valor))
   const totales = doc.totales ? [doc.totales.map(valor)] : []
-  return new Blob([`﻿${construirCsv([encabezado, ...filas, ...totales])}\r\n`], { type: MIME.csv })
+  return new Blob([`\uFEFF${construirCsv([encabezado, ...filas, ...totales])}\r\n`], { type: MIME.csv })
 }
 
 /* ------------------------------ Orquestación ------------------------------ */
