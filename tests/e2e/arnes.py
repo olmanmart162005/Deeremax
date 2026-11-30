@@ -55,6 +55,30 @@ def _jueves(d: date) -> date:
     return d - timedelta(days=(d.weekday() - 3) % 7)
 
 
+def semana_app(d: date) -> int:
+    """Número de semana igual a date-fns getWeek(d, { weekStartsOn: 4 }) para fechas dentro del año."""
+    primero = _jueves(date(d.year, 1, 1))
+    return (_jueves(d) - primero).days // 7 + 1
+
+
+def reporte_general(semana: int, anio: int):
+    nombres = {p['id']: p['nombre'] for p in PRODUCTORES}
+    filas = []
+    for r in REPORTES:
+        if r['semana'] != semana or r['anio'] != anio:
+            continue
+        d = r['detalle_reporte']
+        ca = sum(x['cestas_a'] for x in d); ch = sum(x['cestas_h'] for x in d)
+        aa = sum(x['americana_4'] + x['americana_5'] + x['americana_7'] for x in d)
+        hh = sum(x['hindu_4'] + x['hindu_5'] + x['hindu_7'] for x in d)
+        filas.append({'productor_id': r['productor_id'], 'productor': nombres[r['productor_id']],
+                      'total_cestas_americanas_enviadas': ca, 'total_cestas_hindu_enviadas': ch,
+                      'total_americanas_empacadas': aa, 'total_hindu_empacadas': hh,
+                      'total_cestas_enviadas': ca + ch, 'total_cajas_empacadas': aa + hh,
+                      'fecha_inicio': r['fecha_inicio'], 'fecha_fin': r['fecha_fin']})
+    return sorted(filas, key=lambda f: f['productor'])
+
+
 def construir_fixtures():
     nombres = ['PRUEBA ALFA', 'PRUEBA BETA', 'PRUEBA GAMMA', 'PRUEBA DELTA', 'PRUEBA ÉPSILON', 'PRUEBA ZETA', 'PRUEBA ETA', 'PRUEBA THETA']
     productores = []
@@ -68,7 +92,7 @@ def construir_fixtures():
     inicio_semana_actual = _jueves(HOY)
     for w in range(10):
         ini = inicio_semana_actual - timedelta(weeks=w)
-        semana = ini.isocalendar()[1]
+        semana = semana_app(ini)
         for j, p in enumerate(productores[:7]):
             if (w + j) % 4 == 3:
                 continue
@@ -164,6 +188,9 @@ class Simulador:
             return json_resp({})
 
         if path.startswith('/rest/v1/'):
+            if metodo == 'POST' and path.endswith('/rpc/reporte_general_semanal_productores'):
+                cuerpo = request.post_data_json or {}
+                return json_resp(reporte_general(int(cuerpo.get('p_semana', 0)), int(cuerpo.get('p_anio', 0))))
             if metodo != 'GET' and metodo != 'HEAD':
                 tabla = path.split('/rest/v1/')[1]
                 if not tabla.startswith('rpc/'):

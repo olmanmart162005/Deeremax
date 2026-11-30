@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "python tests/e2e/test_deeremax.py",
-    "verificar:seguridad": "node scripts/verificar-seguridad-publica.mjs"
+    "verificar:seguridad": "node scripts/verificar-seguridad-publica.mjs",
+    "test:reportes": "npm run build && python tests/e2e/test_reportes.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.7",

@@ -56,8 +56,6 @@ import {
   guardarProductor,
 } from './services/productores'
 import {
-  exportElementToImage,
-  exportElementToPdf,
   exportRowsToCsv,
   exportRowsToExcel,
 } from './services/exporters'
@@ -65,6 +63,7 @@ import { PantallaLogin } from './components/auth/PantallaLogin'
 import { PantallaAccesoPendiente, PantallaNuevaContrasena } from './components/auth/PantallasAcceso'
 import { NevadaSutil } from './components/navidad/NevadaSutil'
 import { HistorialReportes } from './components/vistas/HistorialReportes'
+import { VistaReportes } from './components/reportes/VistaReportes'
 import { Configuracion } from './components/vistas/Configuracion'
 import { fechaEnHonduras, usePreferenciaNieve, useTemporadaNavidad } from './lib/temporada'
 import {
@@ -95,7 +94,6 @@ import { subirImagenASupabase, eliminarImagenDeSupabase } from './services/image
 // Módulos pesados o poco frecuentes se cargan bajo demanda (code splitting).
 const CentroSeguridad = lazy(() => import('./components/CentroSeguridad').then((m) => ({ default: m.CentroSeguridad })))
 const GestionUsuarios = lazy(() => import('./components/GestionUsuarios').then((m) => ({ default: m.GestionUsuarios })))
-const cargarReporteEmpaque = () => import('./services/reporteEmpaque')
 const DashboardEjecutivo = lazy(() => import('./components/dashboard/DashboardEjecutivo'))
 import {
   computeDailyTotals,
@@ -222,7 +220,6 @@ const obtenerSemanaAnio = (fechaISO: string) => {
   }
 }
 
-const llaveSemana = (semana: number, anio: number) => `${anio}-${String(semana).padStart(2, '0')}`
 
 const filtrarYOrdenarProductores = (
   list: Productor[],
@@ -1549,227 +1546,6 @@ function App() {
     notificarExito('Reporte semanal eliminado.')
   }
 
-  const exportarCsv = (reportes: Reporte[], nombre: string) => {
-    if (reportes.length === 0) {
-      notificarError('No hay datos para exportar.')
-      return
-    }
-
-    const mapaProductores = new Map((qProductores.data ?? []).map((item) => [item.id, item.nombre]))
-    const filas = [
-      [
-        'Productor',
-        'Semana inicio',
-        'Semana fin',
-        'Fecha',
-        'Cestas A',
-        'Cestas H',
-        'A 4kg',
-        'A 5kg',
-        'A 7kg',
-        'H 4kg',
-        'H 5kg',
-        'H 7kg',
-        'Total cajas',
-        'Rend A',
-        'Rend H',
-        'Estado',
-      ],
-    ]
-
-    reportes.forEach((rep) => {
-      rep.detalle_reporte.forEach((detalle) => {
-        const calc = computeDailyTotals(detalle)
-        const estado = infoRendimiento(calc.rendimientoA, calc.rendimientoH)
-        filas.push([
-          mapaProductores.get(rep.productor_id) ?? 'N/A',
-          rep.fecha_inicio,
-          rep.fecha_fin,
-          detalle.fecha,
-          String(detalle.cestas_a),
-          String(detalle.cestas_h),
-          String(detalle.americana_4),
-          String(detalle.americana_5),
-          String(detalle.americana_7),
-          String(detalle.hindu_4),
-          String(detalle.hindu_5),
-          String(detalle.hindu_7),
-          String(calc.totalBoxes),
-          calc.rendimientoA.toFixed(2),
-          calc.rendimientoH.toFixed(2),
-          estado.label,
-        ])
-      })
-    })
-
-    exportRowsToCsv(filas, `${nombre}.csv`)
-    void registrarEvento({
-      tipo: 'export',
-      accion: 'EXPORT_CSV_REPORTE_PRODUCTOR',
-      descripcion: `Se exportó un CSV del reporte por productor (${nombre}).`,
-      modulo: 'Reportes',
-      metadata: { archivo: `${nombre}.csv`, filas: filas.length - 1 },
-    })
-    notificarExito('CSV exportado con éxito.')
-  }
-
-  const exportarCsvGeneral = (filas: FilaReporteGeneralSemanal[], nombre: string) => {
-    if (filas.length === 0) {
-      notificarError('No hay datos para exportar.')
-      return
-    }
-
-    const rows = [
-      [
-        'Productor',
-        'Total de Cestas Americanas Enviadas',
-        'Total de Cestas Hindú Enviadas',
-        'Total de Americanas Empacadas',
-        'Total de Hindú Empacadas',
-        'Total de Cestas Enviadas',
-        'Total de Cajas Empacadas',
-      ],
-      ...filas.map((fila) => [
-        fila.productor,
-        String(fila.totalCestasAmericanasEnviadas),
-        String(fila.totalCestasHinduEnviadas),
-        String(fila.totalAmericanasEmpacadas),
-        String(fila.totalHinduEmpacadas),
-        String(fila.totalCestasEnviadas),
-        String(fila.totalCajasEmpacadas),
-      ]),
-    ]
-
-    exportRowsToCsv(rows, `${nombre}.csv`)
-    void registrarEvento({
-      tipo: 'export',
-      accion: 'EXPORT_CSV_REPORTE_GENERAL',
-      descripcion: `Se exportó un CSV del reporte general semanal (${nombre}).`,
-      modulo: 'Reportes',
-      metadata: { archivo: `${nombre}.csv`, filas: filas.length },
-    })
-    notificarExito('CSV exportado con éxito.')
-  }
-
-  const exportarExcelGeneral = async (filas: FilaReporteGeneralSemanal[], nombre: string) => {
-    if (filas.length === 0) {
-      notificarError('No hay datos para exportar.')
-      return
-    }
-
-    const rows = filas.map((fila) => ({
-      Productor: fila.productor,
-      TotalCestasAmericanasEnviadas: fila.totalCestasAmericanasEnviadas,
-      TotalCestasHinduEnviadas: fila.totalCestasHinduEnviadas,
-      TotalAmericanasEmpacadas: fila.totalAmericanasEmpacadas,
-      TotalHinduEmpacadas: fila.totalHinduEmpacadas,
-      TotalCestasEnviadas: fila.totalCestasEnviadas,
-      TotalCajasEmpacadas: fila.totalCajasEmpacadas,
-    }))
-
-    try {
-      await exportRowsToExcel(rows, `${nombre}.xlsx`, 'Reporte General Semanal')
-    } catch (err) {
-      notificarError(`No se pudo exportar: ${err instanceof Error ? err.message : String(err)}`)
-      return
-    }
-    void registrarEvento({
-      tipo: 'export',
-      accion: 'EXPORT_EXCEL_REPORTE_GENERAL',
-      descripcion: `Se exportó un Excel del reporte general semanal (${nombre}).`,
-      modulo: 'Reportes',
-      metadata: { archivo: `${nombre}.xlsx`, filas: filas.length },
-    })
-    notificarExito('Excel exportado con éxito.')
-  }
-
-  const exportarReporteProductor = async (formato: 'pdf' | 'xlsx' | 'png' | 'csv') => {
-    if (!reporteSemanalActivo) {
-      notificarError('No hay datos registrados en la semana seleccionada para exportar.')
-      return
-    }
-    const criterio = obtenerSemanaAnio(fechaReporteProductor)
-    const slug = (productorActivo?.nombre ?? 'productor')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-    const base = `reporte-${slug}-${llaveSemana(criterio.semana, criterio.anio)}`
-    if (formato === 'csv') {
-      exportarCsv([reporteSemanalActivo], base)
-      return
-    }
-    const archivo = `${base}.${formato}`
-    try {
-      const mod = await cargarReporteEmpaque()
-      if (formato === 'xlsx') {
-        await mod.exportarReporteEmpaqueExcel(reporteSemanalActivo, productorActivo, archivo)
-      } else {
-        const el = document.getElementById('reporte-empaque-productor')
-        if (!el) throw new Error('El reporte no está visible en pantalla.')
-        if (formato === 'pdf') await mod.exportarReporteEmpaquePDF(el, archivo)
-        else await mod.exportarReporteEmpaquePNG(el, archivo)
-      }
-      void registrarEvento({
-        tipo: 'export',
-        accion: `EXPORT_${formato.toUpperCase()}_REPORTE_PRODUCTOR`,
-        descripcion: `Se exportó el reporte de ${productorActivo?.nombre ?? 'N/A'} (semana ${criterio.semana}-${criterio.anio}) en ${formato.toUpperCase()}.`,
-        modulo: 'Reportes',
-        metadata: { archivo, reporteId: reporteSemanalActivo.id },
-      })
-      notificarExito(`${formato.toUpperCase()} exportado con éxito.`)
-    } catch (err) {
-      notificarError(`No se pudo exportar: ${err instanceof Error ? err.message : String(err)}`)
-    }
-  }
-
-  const exportarZonaPdf = async (zoneId: string, nombre: string) => {
-    const element = document.getElementById(zoneId)
-    if (!element) return
-    if (zoneId === 'zona-reporte-general' && filasGeneralSemanal.length === 0) {
-      notificarError('No hay datos para exportar en la semana seleccionada.')
-      return
-    }
-    try {
-      await exportElementToPdf(element, `${nombre}.pdf`)
-    } catch (err) {
-      notificarError(`No se pudo exportar el PDF: ${err instanceof Error ? err.message : String(err)}`)
-      return
-    }
-    void registrarEvento({
-      tipo: 'export',
-      accion: 'EXPORT_PDF',
-      descripcion: `Se exportó un PDF (${nombre}).`,
-      modulo: 'Reportes',
-      metadata: { archivo: `${nombre}.pdf`, zona: zoneId },
-    })
-    notificarExito('PDF exportado con éxito.')
-  }
-
-  const exportarZonaPng = async (zoneId: string, nombre: string) => {
-    const element = document.getElementById(zoneId)
-    if (!element) return
-    if (zoneId === 'zona-reporte-general' && filasGeneralSemanal.length === 0) {
-      notificarError('No hay datos para exportar en la semana seleccionada.')
-      return
-    }
-    try {
-      await exportElementToImage(element, `${nombre}.png`)
-    } catch (err) {
-      notificarError(`No se pudo exportar el PNG: ${err instanceof Error ? err.message : String(err)}`)
-      return
-    }
-    void registrarEvento({
-      tipo: 'export',
-      accion: 'EXPORT_PNG',
-      descripcion: `Se exportó un PNG (${nombre}).`,
-      modulo: 'Reportes',
-      metadata: { archivo: `${nombre}.png`, zona: zoneId },
-    })
-    notificarExito('PNG exportado con éxito.')
-  }
-
   const alternarOrdenAuditoria = (columna: OrdenAuditoriaColumna) => {
     if (auditoriaOrdenColumna === columna) {
       setAuditoriaOrdenDireccion((prev) => (prev === 'asc' ? 'desc' : 'asc'))
@@ -2631,179 +2407,35 @@ function App() {
           </section>
         )}
 
-        {/* VISTA: REPORTES EJECUTIVOS */}
+        {/* VISTA: REPORTES EJECUTIVOS (vista y exportaciones desde un modelo único) */}
         {vista === 'reportes' && (
-          <section className="seccion-vista space-y-6">
-            <article className="tarjeta-panel">
-              <h3 className="font-bold text-base mb-3">Reporte Semanal por Productor</h3>
-              <div className="filtros-reportes grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-                <label>
-                  Productor
-                  <select value={productorActivoId} onChange={(e) => setProductorActivoId(e.target.value)}>
-                    {productoresActivos.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Semana
-                  <input
-                    type="date"
-                    value={fechaReporteProductor}
-                    onChange={(e) => setFechaReporteProductor(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <div className="acciones-linea export-actions">
-                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('pdf')}>
-                  <Download size={14} /> Exportar PDF
-                </button>
-                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('xlsx')}>
-                  <Download size={14} /> Exportar Excel
-                </button>
-                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('png')}>
-                  <Download size={14} /> Exportar PNG
-                </button>
-                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('csv')}>
-                  <Download size={14} /> Exportar CSV
-                </button>
-              </div>
-            </article>
-
-            <section id="zona-reporte-productor" className="tarjeta-panel">
-              {reporteSemanalActivo ? (
-                <ReporteEmpaque
-                  id="reporte-empaque-productor"
-                  reporte={reporteSemanalActivo}
-                  productor={productorActivo}
-                  mostrarAccionExportarPNG
-                />
-              ) : (
-                <p className="muted py-8 text-center text-xs">No hay datos registrados para esta semana en el productor seleccionado.</p>
-              )}
-            </section>
-
-            {/* Reporte General Semanal de Productores */}
-            <article className="tarjeta-panel">
-              <h3 className="font-bold text-base mb-3">Reporte General Semanal de Productores</h3>
-              <div className="filtros-reportes max-w-xs mb-4">
-                <label>
-                  Semana a Consolidar
-                  <input
-                    type="date"
-                    value={fechaGeneral}
-                    onChange={(e) => setFechaGeneral(e.target.value)}
-                  />
-                </label>
-              </div>
-              <div className="acciones-linea export-actions mb-4">
-                <button
-                  className="export-action-button text-xs"
-                  onClick={() =>
-                    void exportarZonaPdf(
-                      'zona-reporte-general',
-                      `reporte-general-${llaveSemana(obtenerSemanaAnio(fechaGeneral).semana, obtenerSemanaAnio(fechaGeneral).anio)}`,
-                    )
-                  }
-                >
-                  <Download size={14} /> Exportar PDF
-                </button>
-                <button
-                  className="export-action-button text-xs"
-                  onClick={() =>
-                    void exportarZonaPng(
-                      'zona-reporte-general',
-                      `reporte-general-${llaveSemana(obtenerSemanaAnio(fechaGeneral).semana, obtenerSemanaAnio(fechaGeneral).anio)}`,
-                    )
-                  }
-                >
-                  <Download size={14} /> Exportar PNG
-                </button>
-                <button
-                  className="export-action-button text-xs"
-                  onClick={() =>
-                    void exportarExcelGeneral(
-                      filasGeneralSemanal,
-                      `reporte-general-${llaveSemana(obtenerSemanaAnio(fechaGeneral).semana, obtenerSemanaAnio(fechaGeneral).anio)}`,
-                    )
-                  }
-                >
-                  <Download size={14} /> Exportar Excel
-                </button>
-                <button
-                  className="export-action-button text-xs"
-                  onClick={() =>
-                    exportarCsvGeneral(
-                      filasGeneralSemanal,
-                      `reporte-general-${llaveSemana(obtenerSemanaAnio(fechaGeneral).semana, obtenerSemanaAnio(fechaGeneral).anio)}`,
-                    )
-                  }
-                >
-                  <Download size={14} /> Exportar CSV
-                </button>
-              </div>
-            </article>
-
-            <section id="zona-reporte-general" className="tarjeta-panel reporte-general-ejecutivo">
-              <header className="reporte-general-head text-center mb-6">
-                <Logo alt="DeereMax" className="mx-auto mb-2" />
-                <h3 className="font-extrabold text-base tracking-wider text-slate-900 dark:text-white">DEEREMAX</h3>
-                <h4 className="font-bold text-sm text-slate-700 dark:text-slate-200">
-                  REPORTE GENERAL SEMANAL DE PRODUCTORES
-                </h4>
-                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  SEMANA {reporteGeneralMeta.semana} DEL AÑO {reporteGeneralMeta.anio}
-                </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300">{reporteGeneralMeta.periodoTexto}</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  Fecha de generación: {reporteGeneralMeta.fechaGeneracion}
-                </p>
-              </header>
-
-              <div className="tabla-wrap">
-                <table className="responsive-table tabla-general-ejecutiva">
-                  <thead>
-                    <tr>
-                      <th>Productor</th>
-                      <th>Cestas Americanas</th>
-                      <th>Cestas Hindú</th>
-                      <th>Americanas Empacadas</th>
-                      <th>Hindú Empacadas</th>
-                      <th>Total Cestas</th>
-                      <th>Total Cajas</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filasGeneralSemanal.map((fila) => (
-                      <tr key={fila.productorId}>
-                        <td data-label="Productor">{fila.productor}</td>
-                        <td data-label="Cestas Americanas">{fila.totalCestasAmericanasEnviadas.toLocaleString('en-US')}</td>
-                        <td data-label="Cestas Hindú">{fila.totalCestasHinduEnviadas.toLocaleString('en-US')}</td>
-                        <td data-label="Americanas Empacadas">{fila.totalAmericanasEmpacadas.toLocaleString('en-US')}</td>
-                        <td data-label="Hindú Empacadas">{fila.totalHinduEmpacadas.toLocaleString('en-US')}</td>
-                        <td data-label="Total Cestas">{fila.totalCestasEnviadas.toLocaleString('en-US')}</td>
-                        <td data-label="Total Cajas">{fila.totalCajasEmpacadas.toLocaleString('en-US')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th>TOTAL</th>
-                      <th>{reporteGeneralMeta.totalCestasAmericanasEnviadas.toLocaleString('en-US')}</th>
-                      <th>{reporteGeneralMeta.totalCestasHinduEnviadas.toLocaleString('en-US')}</th>
-                      <th>{reporteGeneralMeta.totalAmericanasEmpacadas.toLocaleString('en-US')}</th>
-                      <th>{reporteGeneralMeta.totalHinduEmpacadas.toLocaleString('en-US')}</th>
-                      <th>{reporteGeneralMeta.totalCestasEnviadas.toLocaleString('en-US')}</th>
-                      <th>{reporteGeneralMeta.totalCajasEmpacadas.toLocaleString('en-US')}</th>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </section>
-          </section>
+          <VistaReportes
+            productores={productoresActivos}
+            productorId={productorActivoId}
+            onProductorId={setProductorActivoId}
+            fechaProductor={fechaReporteProductor}
+            onFechaProductor={setFechaReporteProductor}
+            reporteProductor={reporteSemanalActivo}
+            productor={productorActivo ?? null}
+            cargandoProductor={qReportesProductor.isPending && Boolean(productorActivoId)}
+            fechaGeneral={fechaGeneral}
+            onFechaGeneral={setFechaGeneral}
+            filasGeneral={filasGeneralSemanal}
+            metaGeneral={reporteGeneralMeta}
+            cargandoGeneral={qReporteGeneralSemanal.isPending && rpcReporteGeneralDisponible}
+            generalDisponible={rpcReporteGeneralDisponible}
+            onExito={notificarExito}
+            onError={notificarError}
+            onExportado={(formato, doc) => {
+              void registrarEvento({
+                tipo: 'export',
+                accion: formato === 'compartir' ? 'REPORTE_COMPARTIDO' : `EXPORT_${formato.toUpperCase()}`,
+                descripcion: `${formato === 'compartir' ? 'Se compartió' : `Se exportó en ${formato.toUpperCase()}`} el ${doc.titulo.toLowerCase()} (${doc.encabezado.map((e) => e.valor).join(' · ')}).`,
+                modulo: 'Reportes',
+                metadata: { archivo: doc.nombreArchivo, formato, filas: doc.filas.length },
+              })
+            }}
+          />
         )}
 
         {/* VISTA: AUDITORÍA Y TRAZABILIDAD (SOLO SUPER ADMIN) */}
