@@ -1,50 +1,45 @@
 import type { RolUsuario, PermisosUsuario } from '../types'
 
 /**
- * Normaliza cualquier string de rol a uno de los 3 roles estándar de Deeremax.
+ * Normaliza el rol almacenado en `perfiles_usuario.rol`.
+ *
+ * Importante: el rol se obtiene EXCLUSIVAMENTE de la base de datos. Antes se
+ * deducía del correo electrónico en el navegador (por ejemplo, cualquier correo
+ * que contuviera "olman" obtenía Super Admin), lo que permitía escalar
+ * privilegios. La autorización real la aplica RLS en Supabase; este valor solo
+ * decide qué se muestra en la interfaz.
+ *
+ * Devuelve `null` cuando la cuenta no tiene un rol autorizado (perfil
+ * inexistente, 'Pendiente' o valor desconocido).
  */
-export const normalizarRol = (rolRaw?: string | null, email?: string | null): RolUsuario => {
-  const mail = (email || '').toLowerCase().trim()
-
-  // Olman siempre es Super Admin
-  if (
-    mail.includes('olman') ||
-    mail === 'olman@deeremax.app' ||
-    mail === 'olmanmart16@deeremax.app' ||
-    mail === 'olman2026@admin.com'
-  ) {
-    return 'Super Admin'
-  }
-
-  // Juan Carlos Muñoz siempre es Supervisor (Solo Lectura)
-  if (
-    mail.includes('juancarlos') ||
-    mail.includes('jcmunoz') ||
-    mail === 'juancarlos@deeremax.app' ||
-    mail === 'juancarlosmunoz@deeremax.app'
-  ) {
-    return 'Supervisor'
-  }
-
-  // Ervin es Operador
-  if (mail.includes('ervin') || mail === 'ervin2026@admin.com' || mail === 'ervin@deeremax.app') {
-    return 'Operador'
-  }
-
+export const normalizarRol = (rolRaw?: string | null): RolUsuario | null => {
   const r = (rolRaw || '').trim().toLowerCase()
-  if (r.includes('super') || r.includes('admin') || r.includes('propietario')) {
-    return 'Super Admin'
-  }
-  if (r.includes('supervis') || r.includes('jefe') || r.includes('auditor') || r.includes('lectura')) {
-    return 'Supervisor'
-  }
-  return 'Operador'
+  if (!r || r === 'pendiente') return null
+  // IMPORTANTE: "supervisor" contiene "super"; por eso Supervisor se evalúa ANTES que Super Admin.
+  if (r.includes('supervis') || r.includes('lectura') || r.includes('auditor')) return 'Supervisor'
+  if (r === 'super admin' || r.includes('superadmin') || r.includes('super-admin') || r.includes('admin') || r.includes('propietario')) return 'Super Admin'
+  if (r.includes('operador') || r.includes('operac')) return 'Operador'
+  return null
+}
+
+const SIN_PERMISOS: PermisosUsuario = {
+  canManageUsers: false,
+  canConfigureSystem: false,
+  canManageSecurity: false,
+  canEditProducers: false,
+  canEditReports: false,
+  canDeleteRecords: false,
+  canDeleteProducers: false,
+  canViewAll: false,
+  canViewAudit: false,
+  isReadOnly: true,
 }
 
 /**
- * Calcula los permisos efectivos de un usuario según su rol.
+ * Permisos efectivos por rol. Deben coincidir con las políticas RLS de
+ * supabase/migrations/20261129_seguridad_integral.sql.
  */
-export const obtenerPermisos = (rol: RolUsuario): PermisosUsuario => {
+export const obtenerPermisos = (rol: RolUsuario | null): PermisosUsuario => {
   switch (rol) {
     case 'Super Admin':
       return {
@@ -54,55 +49,37 @@ export const obtenerPermisos = (rol: RolUsuario): PermisosUsuario => {
         canEditProducers: true,
         canEditReports: true,
         canDeleteRecords: true,
+        canDeleteProducers: true,
+        canViewAll: true,
+        canViewAudit: true,
+        isReadOnly: false,
+      }
+    case 'Operador':
+      return {
+        ...SIN_PERMISOS,
+        canEditProducers: true,
+        canEditReports: true,
+        canDeleteRecords: true,
         canViewAll: true,
         isReadOnly: false,
       }
     case 'Supervisor':
-      return {
-        canManageUsers: false,
-        canConfigureSystem: false,
-        canManageSecurity: false,
-        canEditProducers: false,
-        canEditReports: false,
-        canDeleteRecords: false,
-        canViewAll: true,
-        isReadOnly: true,
-      }
-    case 'Operador':
+      return { ...SIN_PERMISOS, canViewAll: true, canViewAudit: true, isReadOnly: true }
     default:
-      return {
-        canManageUsers: false,
-        canConfigureSystem: false,
-        canManageSecurity: false,
-        canEditProducers: true,
-        canEditReports: true,
-        canDeleteRecords: false,
-        canViewAll: true,
-        isReadOnly: false,
-      }
+      return SIN_PERMISOS
   }
 }
 
-/**
- * Validación estricta en el servicio: rechaza cualquier mutación si el usuario es de Solo Lectura (Supervisor)
- */
-export const validarPermisoEscritura = (rol: RolUsuario, accion: string = 'realizar esta operación') => {
-  const permisos = obtenerPermisos(rol)
-  if (permisos.isReadOnly) {
-    throw new Error(
-      `Acceso denegado: El rol ${rol} (Solo lectura) no tiene permisos para ${accion}.`
-    )
+/** Rechaza mutaciones de roles de solo lectura antes de llamar a Supabase (RLS es la barrera final). */
+export const validarPermisoEscritura = (rol: RolUsuario | null, accion: string = 'realizar esta operación') => {
+  if (obtenerPermisos(rol).isReadOnly) {
+    throw new Error(`Acceso denegado: tu rol (${rol ?? 'sin rol asignado'}) es de solo lectura y no puede ${accion}.`)
   }
 }
 
-/**
- * Validación estricta para operaciones exclusivas del Super Administrador (Olman)
- */
-export const validarPermisoAdmin = (rol: RolUsuario, accion: string = 'administrar este recurso') => {
-  const permisos = obtenerPermisos(rol)
-  if (!permisos.canManageUsers) {
-    throw new Error(
-      `Acceso denegado: Solo el Administrador Principal (Super Admin) tiene permisos para ${accion}.`
-    )
+/** Operaciones exclusivas del Super Admin. */
+export const validarPermisoAdmin = (rol: RolUsuario | null, accion: string = 'administrar este recurso') => {
+  if (!obtenerPermisos(rol).canManageUsers) {
+    throw new Error(`Acceso denegado: solo el Super Admin puede ${accion}.`)
   }
 }

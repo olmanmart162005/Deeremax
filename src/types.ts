@@ -7,7 +7,9 @@ export interface PermisosUsuario {
   canEditProducers: boolean
   canEditReports: boolean
   canDeleteRecords: boolean
+  canDeleteProducers: boolean
   canViewAll: boolean
+  canViewAudit: boolean
   isReadOnly: boolean
 }
 
@@ -53,6 +55,7 @@ export type UsuarioSistema = {
   telefono?: string | null
   cargo?: string | null
   rol: RolUsuario
+  rolPendiente?: boolean
   activo: boolean
   biometria_activa: boolean
   ultimo_acceso?: string | null
@@ -69,20 +72,13 @@ export type FormUsuarioSistema = {
   cargo: string
   rol: RolUsuario
   activo: boolean
-  foto_url: string | null
 }
 
-export type WebAuthnCredentialRecord = {
+export type PasskeyRegistrada = {
   id: string
-  user_id: string
-  credential_id: string
-  public_key: string
-  algorithm: number
-  sign_counter: number
-  device_name: string
-  authenticator_attachment?: string | null
+  friendly_name?: string
   created_at: string
-  last_used_at: string
+  last_used_at?: string
 }
 
 export type NotificacionSistema = {

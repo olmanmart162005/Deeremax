@@ -3,7 +3,6 @@ import { es } from 'date-fns/locale'
 import { Download } from 'lucide-react'
 import type { Productor, Reporte } from '../types'
 import { computeDailyTotals, computeWeeklyTotals, weeklyRendimiento } from '../utils/report'
-import { exportarReporteEmpaquePNG } from '../services/reporteEmpaque'
 import { Logo } from './Logo'
 
 type Props = {
@@ -50,7 +49,8 @@ export function ReporteEmpaque({
     if (!el) return
     const prodSlug = productor?.nombre ? productor.nombre.toLowerCase().replace(/\s+/g, '-') : 'productor'
     const nombreFile = `reporte-${prodSlug}-semana-${reporte.semana}-${reporte.anio}.png`
-    void exportarReporteEmpaquePNG(el, nombreFile)
+    // Carga diferida: html2canvas solo se descarga cuando el usuario exporta.
+    void import('../services/reporteEmpaque').then((m) => m.exportarReporteEmpaquePNG(el, nombreFile))
   }
 
   return (

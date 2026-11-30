@@ -77,3 +77,40 @@ export const weeklyRendimiento = (report: Reporte) => {
   }
 }
 
+
+/**
+ * Rendimiento global ponderado = total de cajas / total de cestas.
+ *
+ * Reemplaza el promedio simple (rendA + rendH) / 2, que subestimaba a la mitad el
+ * rendimiento de productores que solo envían una variedad (la otra aportaba 0).
+ */
+export const rendimientoGlobal = (totalCajas: number, totalCestas: number) =>
+  totalCestas > 0 ? totalCajas / totalCestas : 0
+
+export const LIMITE_VALOR_CAPTURA = 100_000
+
+/** Valida un registro diario antes de guardarlo. Devuelve el mensaje de error o null. */
+export const validarCapturaDiaria = (
+  form: EntryFormState,
+  opciones: { hoy: string; rango?: { inicio: string; fin: string } | null },
+): string | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(form.fecha)) return 'Selecciona una fecha válida.'
+  if (form.fecha > opciones.hoy) return 'No se pueden registrar capturas con fecha futura.'
+  if (opciones.rango && (form.fecha < opciones.rango.inicio || form.fecha > opciones.rango.fin)) {
+    return `La fecha debe estar dentro de la semana del reporte (${opciones.rango.inicio} al ${opciones.rango.fin}).`
+  }
+  const campos: Array<keyof EntryFormState> = [
+    'cestas_a', 'cestas_h', 'americana_4', 'americana_5', 'americana_7', 'hindu_4', 'hindu_5', 'hindu_7',
+  ]
+  let suma = 0
+  for (const campo of campos) {
+    const raw = String(form[campo] ?? '').trim()
+    if (raw && !/^\d+$/.test(raw)) return 'Las cantidades deben ser números enteros sin signos.'
+    const valor = toNumber(raw)
+    if (valor > LIMITE_VALOR_CAPTURA) return `Valor fuera de rango (máximo ${LIMITE_VALOR_CAPTURA.toLocaleString('en-US')}).`
+    suma += valor
+  }
+  if (suma === 0) return 'Ingresa al menos una cantidad mayor que cero.'
+  if ((form.observaciones ?? '').length > 500) return 'Las observaciones no pueden superar 500 caracteres.'
+  return null
+}

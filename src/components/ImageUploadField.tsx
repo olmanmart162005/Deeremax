@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react'
+import React, { useRef, useState } from 'react'
 import {
   Camera,
   Trash2,
@@ -41,10 +41,16 @@ const validarUrlImagenRemota = (url: string): Promise<{ esValida: boolean; error
       return
     }
 
-    if (!/^https?:\/\/.+/i.test(trimmed)) {
+    let parsed: URL | null
+    try {
+      parsed = new URL(trimmed)
+    } catch {
+      parsed = null
+    }
+    if (!parsed || parsed.protocol !== 'https:' || /\.svg($|\?)/i.test(parsed.pathname)) {
       resolve({
         esValida: false,
-        error: 'El enlace debe comenzar con http:// o https://',
+        error: 'El enlace debe ser una imagen segura que comience con https:// (no se admite SVG).',
       })
       return
     }
@@ -112,14 +118,13 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
   const [arrastrando, setArrastrando] = useState(false)
   const [urlAplicadaExito, setUrlAplicadaExito] = useState(false)
 
-  // Sincronizar campo de URL si el valor externo es una URL HTTP(S) remota
-  useEffect(() => {
-    if (value && /^https?:\/\//i.test(value)) {
-      setUrlInput(value)
-    } else if (!value) {
-      setUrlInput('')
-    }
-  }, [value])
+  // Sincroniza el campo de URL cuando cambia el valor externo (patrón "estado derivado", sin efecto).
+  const [valorPrevio, setValorPrevio] = useState(value)
+  if (value !== valorPrevio) {
+    setValorPrevio(value)
+    if (value && /^https:\/\//i.test(value)) setUrlInput(value)
+    else if (!value) setUrlInput('')
+  }
 
   const manejarArchivo = async (file: File) => {
     setErrorLocal(null)

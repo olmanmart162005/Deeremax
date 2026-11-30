@@ -1,27 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { addDays, format, getWeek, getWeekYear, parseISO, startOfMonth, startOfYear } from 'date-fns'
+import {
+  addDays,
+  format,
+  getWeek,
+  getWeekYear,
+  parseISO,
+  startOfMonth,
+  startOfYear,
+} from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
   Activity,
   ArrowLeft,
   BarChart3,
-  CalendarDays,
   ClipboardList,
   Crown,
   Download,
-  Eye,
-  EyeOff,
-  Filter,
   FileText,
-  Fingerprint,
+  Eye,
   FolderOpen,
   Home,
+  LayoutDashboard,
   History,
   LockKeyhole,
-  LogIn,
   LogOut,
-  Mail,
   Menu,
   MoreVertical,
   Pause,
@@ -32,30 +35,11 @@ import {
   Save,
   Settings,
   ShieldCheck,
-  Trophy,
   Trash2,
-  TrendingDown,
-  TrendingUp,
   User,
   Users,
   X,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, supabaseConfigError } from './lib/supabase'
 import type {
@@ -65,7 +49,6 @@ import type {
   Reporte,
   PerfilUsuario,
   RolUsuario,
-  WebAuthnCredentialRecord,
 } from './types'
 import {
   actualizarEstadoProductor,
@@ -78,6 +61,12 @@ import {
   exportRowsToCsv,
   exportRowsToExcel,
 } from './services/exporters'
+import { PantallaLogin } from './components/auth/PantallaLogin'
+import { PantallaAccesoPendiente, PantallaNuevaContrasena } from './components/auth/PantallasAcceso'
+import { NevadaSutil } from './components/navidad/NevadaSutil'
+import { HistorialReportes } from './components/vistas/HistorialReportes'
+import { Configuracion } from './components/vistas/Configuracion'
+import { fechaEnHonduras, usePreferenciaNieve, useTemporadaNavidad } from './lib/temporada'
 import {
   normalizarEventoAuditoria,
   registrarEventoAuditoria,
@@ -86,44 +75,40 @@ import {
 } from './services/auditoria'
 import {
   normalizarRol,
+  obtenerPermisos,
   validarPermisoEscritura,
 } from './services/permisos'
-import {
-  esWebAuthnSoportado,
-  obtenerCredencialesUsuario,
-} from './services/webauthn'
+import { passkeysDisponibles } from './services/passkeys'
 import { ReporteEmpaque } from './components/ReporteEmpaque'
 import { Logo } from './components/Logo'
 import { Avatar } from './components/Avatar'
 import { ImageUploadField } from './components/ImageUploadField'
 import { ModalPerfilUsuario } from './components/ModalPerfilUsuario'
 import { SplashScreen } from './components/SplashScreen'
-import { ModoSupervisorBadge } from './components/ModoSupervisorBadge'
 import { PromptConfigurarBiometria } from './components/PromptConfigurarBiometria'
-import { BiometricUnlockView } from './components/BiometricUnlockView'
-import { CentroSeguridad } from './components/CentroSeguridad'
 import { CentroNotificaciones } from './components/CentroNotificaciones'
-import { GestionUsuarios } from './components/GestionUsuarios'
 import { BottomNavigation } from './components/BottomNavigation'
 import { ThemeToggle } from './components/ThemeToggle'
-import { obtenerPerfilUsuario } from './services/perfilUsuario'
+import { formatearNombrePorDefecto, obtenerPerfilUsuario } from './services/perfilUsuario'
 import { subirImagenASupabase, eliminarImagenDeSupabase } from './services/imageManager'
-import {
-  exportarReporteEmpaqueExcel,
-  exportarReporteEmpaquePDF,
-  exportarReporteEmpaquePNG,
-} from './services/reporteEmpaque'
+
+// Módulos pesados o poco frecuentes se cargan bajo demanda (code splitting).
+const CentroSeguridad = lazy(() => import('./components/CentroSeguridad').then((m) => ({ default: m.CentroSeguridad })))
+const GestionUsuarios = lazy(() => import('./components/GestionUsuarios').then((m) => ({ default: m.GestionUsuarios })))
+const cargarReporteEmpaque = () => import('./services/reporteEmpaque')
+const DashboardEjecutivo = lazy(() => import('./components/dashboard/DashboardEjecutivo'))
 import {
   computeDailyTotals,
   computeWeeklyTotals,
   getInitialFormState,
   getWeekRange,
+  rendimientoGlobal,
   toNumber,
+  validarCapturaDiaria,
   weeklyRendimiento,
 } from './utils/report'
 
 type FiltroRango = 'semana' | 'mes' | 'anio' | 'personalizado' | 'todo'
-type DashboardRango = 'hoy' | 'semana' | 'mes' | 'anio' | 'personalizado'
 type Vista =
   | 'inicio'
   | 'productores'
@@ -133,6 +118,8 @@ type Vista =
   | 'usuarios'
   | 'seguridad'
   | 'perfil'
+  | 'historial'
+  | 'configuracion'
 
 type Toast = { kind: 'success' | 'error'; text: string }
 type FiltroEstadoProductor = 'todos' | 'activos' | 'inactivos'
@@ -167,6 +154,7 @@ type FilaReporteGeneralSemanal = {
 
 const UMBRAL_BUENO = 0.5
 
+
 const TITULOS_FILTRO: Record<FiltroRango, string> = {
   semana: 'Semana actual',
   mes: 'Mes seleccionado',
@@ -175,16 +163,9 @@ const TITULOS_FILTRO: Record<FiltroRango, string> = {
   todo: 'Historial completo',
 }
 
-const TITULOS_FILTRO_DASHBOARD: Record<DashboardRango, string> = {
-  hoy: 'Hoy',
-  semana: 'Últimos 7 días',
-  mes: 'Mes actual',
-  anio: 'Año en curso',
-  personalizado: 'Período personalizado',
-}
 
 const META_VISTA: Record<Vista, { modulo: string; breadcrumb: string; cargo: string }> = {
-  inicio: { modulo: 'Panel de Control', breadcrumb: 'Inicio', cargo: 'Operaciones' },
+  inicio: { modulo: 'Dashboard', breadcrumb: 'General', cargo: 'Operaciones' },
   productores: { modulo: 'Gestión de Productores', breadcrumb: 'Inicio / Productores', cargo: 'Productores' },
   captura: { modulo: 'Captura Semanal', breadcrumb: 'Inicio / Captura', cargo: 'Producción' },
   reportes: { modulo: 'Reportes Ejecutivos', breadcrumb: 'Inicio / Reportes', cargo: 'Análisis' },
@@ -192,49 +173,13 @@ const META_VISTA: Record<Vista, { modulo: string; breadcrumb: string; cargo: str
   usuarios: { modulo: 'Administración de Usuarios', breadcrumb: 'Inicio / Usuarios', cargo: 'Super Admin' },
   seguridad: { modulo: 'Centro de Seguridad', breadcrumb: 'Inicio / Seguridad', cargo: 'Protección' },
   perfil: { modulo: 'Mi Perfil de Usuario', breadcrumb: 'Inicio / Perfil', cargo: 'Cuenta' },
-}
-
-function AnimatedNumber({ value, decimals = 0 }: { value: number; decimals?: number }) {
-  const [displayValue, setDisplayValue] = useState(0)
-
-  useEffect(() => {
-    const duration = 700
-    const startValue = displayValue
-    const diff = value - startValue
-    const startTime = performance.now()
-    let raf = 0
-
-    const tick = (time: number) => {
-      const elapsed = time - startTime
-      const progress = Math.min(1, elapsed / duration)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      setDisplayValue(startValue + diff * eased)
-      if (progress < 1) raf = window.requestAnimationFrame(tick)
-    }
-
-    raf = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(raf)
-  }, [value])
-
-  return (
-    <>{displayValue.toLocaleString('en-US', { maximumFractionDigits: decimals, minimumFractionDigits: decimals })}</>
-  )
-}
-
-function Sparkline({ data, color = '#1B5E20' }: { data: Array<{ valor: number }>; color?: string }) {
-  return (
-    <div className="h-12 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data}>
-          <Line type="monotone" dataKey="valor" stroke={color} strokeWidth={2} dot={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  )
+  historial: { modulo: 'Historial de capturas', breadcrumb: 'Análisis / Historial', cargo: 'Análisis' },
+  configuracion: { modulo: 'Configuración', breadcrumb: 'Administración / Configuración', cargo: 'Cuenta' },
 }
 
 const formatoFechaLarga = (date: Date) => {
   const text = new Intl.DateTimeFormat('es-HN', {
+    timeZone: 'America/Tegucigalpa',
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -245,6 +190,7 @@ const formatoFechaLarga = (date: Date) => {
 
 const formatoHora = (date: Date) => {
   return new Intl.DateTimeFormat('es-HN', {
+    timeZone: 'America/Tegucigalpa',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -252,24 +198,7 @@ const formatoHora = (date: Date) => {
   }).format(date)
 }
 
-const formatearNombreUsuario = (email: string) => {
-  const base = email.split('@')[0].replace(/[._-]+/g, ' ').trim()
-  if (base.toLowerCase() === 'ervin2026' || base.toLowerCase() === 'ervin') return 'Ervin Martínez'
-  if (
-    base.toLowerCase() === 'olman' ||
-    base.toLowerCase() === 'olman2026' ||
-    base.toLowerCase() === 'olmanmart16'
-  ) return 'Olman'
-  if (
-    base.toLowerCase() === 'juancarlos' ||
-    base.toLowerCase() === 'jcmunoz' ||
-    base.toLowerCase() === 'juancarlosmunoz'
-  ) return 'Juan Carlos Muñoz'
-  return base
-    .split(/\s+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ')
-}
+const formatearNombreUsuario = (email: string) => formatearNombrePorDefecto(email)
 
 const normalizarCodigo = (codigo: string) => codigo.trim().toUpperCase()
 
@@ -309,7 +238,7 @@ const filtrarYOrdenarProductores = (
 
     if (!key) return true
 
-    return item.nombre.toLowerCase().includes(key) || (item.codigo ?? '').toLowerCase().includes(key)
+    return [item.nombre, item.codigo, item.finca, item.sector].some((v) => (v ?? '').toLowerCase().includes(key))
   })
 
   return filtrados.sort((a, b) => {
@@ -405,217 +334,44 @@ const normalizarFilaReporteGeneralSemanal = (row: Record<string, unknown>): Fila
   }
 }
 
-function PantallaLogin({
-  onLoginExitoso,
-  onVerificarBiometria,
-}: {
-  onLoginExitoso: (user: any) => void
-  onVerificarBiometria: () => void
-}) {
-  const [correo, setCorreo] = useState('')
-  const [contrasena, setContrasena] = useState('')
-  const [error, setError] = useState('')
-  const [guardando, setGuardando] = useState(false)
-  const [mostrarContrasena, setMostrarContrasena] = useState(false)
-  const [recordarme, setRecordarme] = useState(true)
-
-  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setError('')
-    setGuardando(true)
-
-    const emailTrim = correo.trim().toLowerCase()
-
-    if (supabase) {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: emailTrim,
-        password: contrasena,
-      })
-
-      if (authError) {
-        logErrorSupabase('Inicio de sesión', authError)
-        const msg = authError.message.toLowerCase()
-
-        // Fallback para perfiles de prueba rápidos (Olman, Juan Carlos, Ervin)
-        if (
-          contrasena === '123456' &&
-          (emailTrim.includes('olman') || emailTrim.includes('juancarlos') || emailTrim.includes('ervin'))
-        ) {
-          const mockUser = {
-            id: emailTrim.includes('olman')
-              ? 'user_olman_001'
-              : emailTrim.includes('juancarlos')
-                ? 'user_juancarlos_003'
-                : 'user_ervin_002',
-            email: emailTrim,
-            user_metadata: {
-              nombre: formatearNombreUsuario(emailTrim),
-              rol: normalizarRol(null, emailTrim),
-            },
-          }
-          onLoginExitoso(mockUser)
-          setGuardando(false)
-          return
-        }
-
-        if (msg.includes('email not confirmed')) {
-          setError('Tu correo no está confirmado en el sistema. Solicita activación al administrador.')
-        } else if (msg.includes('invalid login credentials')) {
-          setError('Credenciales inválidas. Por favor verifica correo y contraseña.')
-        } else {
-          setError('No pudimos iniciar sesión. Verifica tus datos e intenta de nuevo.')
-        }
-        setGuardando(false)
-        return
-      }
-
-      if (data?.session) {
-        onLoginExitoso(data.session.user)
-      }
-    } else {
-      // Mock / Offline authentication fallback
-      const mockUser = {
-        id: emailTrim.includes('olman')
-          ? 'user_olman_001'
-          : emailTrim.includes('juancarlos')
-            ? 'user_juancarlos_003'
-            : 'user_ervin_002',
-        email: emailTrim,
-        user_metadata: {
-          nombre: formatearNombreUsuario(emailTrim),
-          rol: normalizarRol(null, emailTrim),
-        },
-      }
-      onLoginExitoso(mockUser)
-    }
-
-    setGuardando(false)
-  }
-
+/** Reloj aislado: se actualiza cada segundo sin re-renderizar toda la aplicación. */
+function RelojEncabezado() {
+  const [ahora, setAhora] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setAhora(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
   return (
-    <div className="login-page login-premium">
-      <div className="login-bg-pattern" aria-hidden="true" />
-      <div className="login-bg-orb orb-left" aria-hidden="true" />
-      <div className="login-bg-orb orb-right" aria-hidden="true" />
+    <p className="hidden md:block reloj-encabezado" aria-live="off">
+      {formatoFechaLarga(ahora)} | {formatoHora(ahora)}
+    </p>
+  )
+}
 
-      <motion.div
-        className="login-card"
-        initial={{ opacity: 0, y: 28, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.55, ease: 'easeOut' }}
-      >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.92 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.1, duration: 0.45 }}
-          className="flex justify-center mb-3"
-        >
-          <div className="p-3 bg-white dark:bg-white rounded-2xl shadow-sm border border-slate-200/80 inline-flex items-center justify-center">
-            <Logo className="brand-logo" alt="DeereMax" />
-          </div>
-        </motion.div>
-        <p className="login-caption">Control Operativo · Gestión Empresarial</p>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Iniciar Sesión</h1>
-        <p className="login-tagline">Soluciones que cultivan el futuro.</p>
-
-        <form className="login-form" onSubmit={onSubmit}>
-          <label>
-            Usuario o Correo Electrónico
-            <div className="field-shell">
-              <Mail size={17} />
-              <input
-                type="text"
-                value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
-                required
-                autoComplete="username"
-                placeholder=""
-              />
-            </div>
-          </label>
-
-          <label>
-            Contraseña
-            <div className="field-shell">
-              <LockKeyhole size={17} />
-              <input
-                type={mostrarContrasena ? 'text' : 'password'}
-                value={contrasena}
-                onChange={(e) => setContrasena(e.target.value)}
-                required
-                minLength={4}
-                autoComplete="current-password"
-                placeholder=""
-              />
-              <button
-                type="button"
-                className="field-toggle"
-                onClick={() => setMostrarContrasena((prev) => !prev)}
-                aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-              >
-                {mostrarContrasena ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            </div>
-          </label>
-
-          {error ? <span className="error-text">{error}</span> : null}
-
-          <motion.button
-            type="submit"
-            disabled={guardando}
-            whileHover={{ y: -1, scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-            className="w-full justify-center h-11 text-base font-bold shadow-md mt-2"
-          >
-            <LogIn size={18} /> {guardando ? 'Verificando...' : 'Iniciar Sesión'}
-          </motion.button>
-
-          <div className="login-extras flex items-center justify-between mt-2">
-            <label className="remember-check flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={recordarme}
-                onChange={(e) => setRecordarme(e.target.checked)}
-              />
-              <span>Recordar mi sesión</span>
-            </label>
-
-            {esWebAuthnSoportado() && (
-              <button
-                type="button"
-                className="ghost text-xs py-1 px-2.5 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold"
-                onClick={onVerificarBiometria}
-              >
-                <Fingerprint size={15} /> Desbloqueo biométrico
-              </button>
-            )}
-          </div>
-        </form>
-      </motion.div>
-
-      <footer className="login-footer">
-        <p>© 2026 DeereMax · Sistema Seguro y Encriptado</p>
-        <p>Soluciones que cultivan el futuro.</p>
-      </footer>
+function CargandoVista() {
+  return (
+    <div className="skeleton-vista" aria-busy="true" aria-label="Cargando">
+      <div className="skeleton-bloque skeleton-alto" />
+      <div className="skeleton-bloque" />
+      <div className="skeleton-bloque" />
     </div>
   )
 }
 
 function App() {
   const queryClient = useQueryClient()
+  const navidad = useTemporadaNavidad()
+  const [nieveActivada] = usePreferenciaNieve()
   const [splashCompletado, setSplashCompletado] = useState(false)
   const [sesion, setSesion] = useState<Session | null>(null)
-  const [usuarioLocal, setUsuarioLocal] = useState<any | null>(null)
+  const [sesionCargada, setSesionCargada] = useState(false)
+  const [modoRecuperacion, setModoRecuperacion] = useState(false)
+  const [mensajeLogin, setMensajeLogin] = useState<string | null>(null)
   const [vista, setVista] = useState<Vista>('inicio')
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false)
   const menuUsuarioRef = useRef<HTMLDivElement>(null)
-  const [ahora, setAhora] = useState(new Date())
-
-  // Biometric & Unlock State
-  const [modoBiometriaDesbloqueo, setModoBiometriaDesbloqueo] = useState(false)
   const [mostrarPromptBiometria, setMostrarPromptBiometria] = useState(false)
-  const [credencialesDispositivo, setCredencialesDispositivo] = useState<WebAuthnCredentialRecord[]>([])
 
   const [filtro, setFiltro] = useState<FiltroRango>('semana')
   const [mesSeleccionado, setMesSeleccionado] = useState(format(startOfMonth(new Date()), 'yyyy-MM'))
@@ -637,9 +393,6 @@ function App() {
   const [fechaReporteProductor, setFechaReporteProductor] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [fechaGeneral, setFechaGeneral] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [rpcReporteGeneralDisponible, setRpcReporteGeneralDisponible] = useState(true)
-  const [filtroDashboard, setFiltroDashboard] = useState<DashboardRango>('semana')
-  const [dashboardDesde, setDashboardDesde] = useState(format(new Date(), 'yyyy-MM-01'))
-  const [dashboardHasta, setDashboardHasta] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [auditoriaTexto, setAuditoriaTexto] = useState('')
   const [auditoriaUsuario, setAuditoriaUsuario] = useState('todos')
   const [auditoriaModulo, setAuditoriaModulo] = useState('todos')
@@ -673,11 +426,6 @@ function App() {
   const [toast, setToast] = useState<Toast | null>(null)
   const sesionPreviaRef = useRef<string | null>(null)
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setAhora(new Date()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-
 
   useEffect(() => {
     if (!toast) return
@@ -685,78 +433,102 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
-  // Setup Supabase Auth listener
+  // Sesión: única fuente de verdad es Supabase Auth (sin usuarios locales/simulados).
   useEffect(() => {
-    if (supabaseConfigError) return
+    if (supabaseConfigError || !supabase) {
+      setSesionCargada(true)
+      return
+    }
 
-    if (supabase) {
-      supabase.auth.getSession().then(({ data }) => {
-        setSesion(data.session)
-        sesionPreviaRef.current = data.session?.user.id ?? null
+    let activo = true
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!activo) return
+      setSesion(data.session)
+      sesionPreviaRef.current = data.session?.user.id ?? null
+      setSesionCargada(true)
+    })
 
-        if (data.session?.user) {
-          // Consultar credenciales de WebAuthn registradas
-          void obtenerCredencialesUsuario(data.session.user.id).then((creds) => {
-            setCredencialesDispositivo(creds)
-          })
-        }
-      })
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, updatedSession) => {
+      setSesion(updatedSession)
+      setSesionCargada(true)
 
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((event, updatedSession) => {
-        setSesion(updatedSession)
+      if (event === 'PASSWORD_RECOVERY') {
+        setModoRecuperacion(true)
+      }
 
-        if (event === 'SIGNED_IN' && updatedSession) {
-          const actualId = updatedSession.user.id
-          if (sesionPreviaRef.current !== actualId) {
+      if (event === 'SIGNED_IN' && updatedSession) {
+        const actualId = updatedSession.user.id
+        if (sesionPreviaRef.current !== actualId) {
+          setMensajeLogin(null)
+          setVista('inicio')
+          // Diferido: no se deben llamar métodos de Supabase dentro del callback de auth.
+          window.setTimeout(() => {
             void registrarEventoAuditoria({
               tipo: 'auth',
               accion: 'LOGIN',
-              descripcion: 'Inicio de sesión exitoso mediante credenciales.',
+              descripcion: 'Inicio de sesión exitoso.',
               modulo: 'Autenticación',
               usuarioId: actualId,
               usuarioEmail: updatedSession.user.email ?? null,
-              usuarioNombre: formatearNombreUsuario(updatedSession.user.email ?? 'usuario@deeremax.app'),
+              usuarioNombre: formatearNombreUsuario(updatedSession.user.email ?? 'usuario'),
             })
-
-            // Verificar si debe mostrar prompt de biometría
-            if (esWebAuthnSoportado()) {
-              void obtenerCredencialesUsuario(actualId).then((creds) => {
-                setCredencialesDispositivo(creds)
-                if (creds.length === 0) {
-                  setMostrarPromptBiometria(true)
-                }
-              })
-            }
-          }
+            void supabase
+              .from('perfiles_usuario')
+              .update({ ultimo_acceso: new Date().toISOString() })
+              .eq('id', actualId)
+              .then(() => undefined)
+            void passkeysDisponibles().then(async (ok) => {
+              if (!ok) return
+              const { data } = await supabase.auth.passkey.list()
+              if ((data ?? []).length === 0) setMostrarPromptBiometria(true)
+            })
+          }, 0)
         }
+      }
 
-        if (event === 'SIGNED_OUT') {
-          sesionPreviaRef.current = null
-        } else {
-          sesionPreviaRef.current = updatedSession?.user.id ?? null
-        }
-      })
+      if (event === 'SIGNED_OUT') {
+        sesionPreviaRef.current = null
+        queryClient.clear()
+      } else {
+        sesionPreviaRef.current = updatedSession?.user.id ?? null
+      }
+    })
 
-      return () => subscription.unsubscribe()
+    return () => {
+      activo = false
+      subscription.unsubscribe()
     }
-  }, [sesion?.user.email])
+  }, [queryClient])
 
-  const usuarioActivo = sesion?.user || usuarioLocal
+  const usuarioActivo = sesion?.user ?? null
+
+  const qPerfilUsuario = useQuery<PerfilUsuario | null>({
+    queryKey: ['perfil-usuario', usuarioActivo?.id],
+    enabled: Boolean(usuarioActivo?.id),
+    retry: 2,
+    queryFn: async () => {
+      if (!usuarioActivo) return null
+      return obtenerPerfilUsuario(usuarioActivo.id, usuarioActivo.email ?? '', usuarioActivo.user_metadata)
+    },
+  })
+
+  // Rol y permisos: provienen de perfiles_usuario (BD). RLS aplica las mismas reglas en el servidor.
+  const rolUsuario: RolUsuario | null = useMemo(
+    () => (qPerfilUsuario.data?.estado === 'inactivo' ? null : normalizarRol(qPerfilUsuario.data?.rol)),
+    [qPerfilUsuario.data?.rol, qPerfilUsuario.data?.estado],
+  )
+  const permisos = useMemo(() => obtenerPermisos(rolUsuario), [rolUsuario])
+  const esSuperAdmin = rolUsuario === 'Super Admin'
+  const esSupervisor = rolUsuario === 'Supervisor'
+  const puedeLeerDatos = permisos.canViewAll
 
   const qProductores = useQuery({
     queryKey: ['productores', usuarioActivo?.id],
-    enabled: Boolean(usuarioActivo),
+    enabled: Boolean(usuarioActivo) && puedeLeerDatos,
     queryFn: async () => {
-      if (!supabase) {
-        // Fallback default producers for demo
-        return [
-          { id: 'prod-001', codigo: 'P001', nombre: 'JUAN CARLOS 001 FINCA', finca: '001', telefono: '9988-7766', sector: 'Sector 1', observaciones: null, activo: true, foto_url: null, created_at: new Date().toISOString() },
-          { id: 'prod-002', codigo: 'P002', nombre: 'OLMAN LAGOS', finca: '104', telefono: '9888-1122', sector: 'Sector 2', observaciones: null, activo: true, foto_url: null, created_at: new Date().toISOString() },
-          { id: 'prod-003', codigo: 'P003', nombre: 'ERVIN PRODUCCIÓN', finca: '115', telefono: '9777-3344', sector: 'Sector 3', observaciones: null, activo: true, foto_url: null, created_at: new Date().toISOString() },
-        ] as Productor[]
-      }
+      if (!supabase) return [] as Productor[]
 
       const { data, error } = await supabase.from('productores').select('*').order('nombre', { ascending: true })
       if (error) {
@@ -771,7 +543,7 @@ function App() {
 
   const qReportesProductor = useQuery({
     queryKey: ['reportes-productor', productorActivoId],
-    enabled: Boolean(productorActivoId),
+    enabled: Boolean(productorActivoId) && puedeLeerDatos,
     queryFn: async () => {
       if (!supabase) return []
       const { data, error } = await supabase
@@ -791,26 +563,36 @@ function App() {
 
   const qReportesGlobal = useQuery({
     queryKey: ['reportes-globales', usuarioActivo?.id],
-    enabled: Boolean(usuarioActivo),
+    enabled: Boolean(usuarioActivo) && puedeLeerDatos,
     queryFn: async () => {
       if (!supabase) return []
-      const { data, error } = await supabase
-        .from('reportes')
-        .select('*, detalle_reporte(*)')
-        .order('fecha_inicio', { ascending: false })
+      // PostgREST limita cada respuesta (1000 filas por defecto): se pagina para no truncar
+      // silenciosamente el historial cuando crezca.
+      const TAM_PAGINA = 500
+      const filas: Record<string, unknown>[] = []
+      for (let desde = 0; ; desde += TAM_PAGINA) {
+        const { data, error } = await supabase
+          .from('reportes')
+          .select('*, detalle_reporte(*)')
+          .order('fecha_inicio', { ascending: false })
+          .order('id', { ascending: true })
+          .range(desde, desde + TAM_PAGINA - 1)
 
-      if (error) {
-        logErrorSupabase('Consulta global de reportes', error)
-        throw error
+        if (error) {
+          logErrorSupabase('Consulta global de reportes', error)
+          throw error
+        }
+        filas.push(...((data ?? []) as Record<string, unknown>[]))
+        if (!data || data.length < TAM_PAGINA) break
       }
 
-      return (data ?? []).map((row) => normalizarReporte(row as Record<string, unknown>))
+      return filas.map((row) => normalizarReporte(row))
     },
   })
 
   const qReporteGeneralSemanal = useQuery<FilaReporteGeneralSemanal[]>({
     queryKey: ['reporte-general-semanal', usuarioActivo?.id, fechaGeneral],
-    enabled: Boolean(usuarioActivo) && vista === 'reportes' && rpcReporteGeneralDisponible,
+    enabled: Boolean(usuarioActivo) && puedeLeerDatos && vista === 'reportes' && rpcReporteGeneralDisponible,
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async () => {
@@ -841,30 +623,9 @@ function App() {
     },
   })
 
-  const qPerfilUsuario = useQuery<PerfilUsuario | null>({
-    queryKey: ['perfil-usuario', usuarioActivo?.id],
-    enabled: Boolean(usuarioActivo?.id),
-    queryFn: async () => {
-      if (!usuarioActivo) return null
-      return obtenerPerfilUsuario(
-        usuarioActivo.id,
-        usuarioActivo.email ?? '',
-        usuarioActivo.user_metadata,
-      )
-    },
-  })
-
-  // Role calculation and permissions
-  const rolUsuario: RolUsuario = useMemo(() => {
-    return normalizarRol(qPerfilUsuario.data?.rol, usuarioActivo?.email)
-  }, [qPerfilUsuario.data?.rol, usuarioActivo?.email])
-
-  const esSuperAdmin = rolUsuario === 'Super Admin'
-  const esSupervisor = rolUsuario === 'Supervisor'
-
   const qAuditoria = useQuery<EventoAuditoria[]>({
     queryKey: ['auditoria-eventos', usuarioActivo?.id],
-    enabled: Boolean(usuarioActivo) && vista === 'auditoria' && esSuperAdmin && auditoriaTablaDisponible,
+    enabled: Boolean(usuarioActivo) && vista === 'auditoria' && permisos.canViewAudit && auditoriaTablaDisponible,
     refetchOnWindowFocus: false,
     retry: false,
     queryFn: async () => {
@@ -891,15 +652,16 @@ function App() {
     },
   })
 
-  // Redirigir a inicio si un usuario no Super Admin intenta entrar a auditoría
+  // Protección de vistas: si el rol no tiene permiso, se vuelve al inicio.
   useEffect(() => {
-    if (vista === 'auditoria' && !esSuperAdmin) {
+    if (!qPerfilUsuario.isSuccess) return
+    if ((vista === 'auditoria' && !permisos.canViewAudit) || (vista === 'usuarios' && !permisos.canManageUsers)) {
       setVista('inicio')
     }
-  }, [vista, esSuperAdmin])
+  }, [vista, permisos.canViewAudit, permisos.canManageUsers, qPerfilUsuario.isSuccess])
 
-  const notificarExito = (text: string) => setToast({ kind: 'success', text })
-  const notificarError = (text: string) => setToast({ kind: 'error', text })
+  const notificarExito = useCallback((text: string) => setToast({ kind: 'success', text }), [])
+  const notificarError = useCallback((text: string) => setToast({ kind: 'error', text }), [])
 
   const registrarEvento = async (
     input: Omit<Parameters<typeof registrarEventoAuditoria>[0], 'usuarioId' | 'usuarioEmail' | 'usuarioNombre'>,
@@ -938,15 +700,17 @@ function App() {
     setMenuUsuarioAbierto(false)
     await registrarEvento({
       tipo: 'auth',
-      accion: 'LOGOUT_REQUEST',
-      descripcion: 'Usuario solicitó cierre de sesión.',
+      accion: 'LOGOUT',
+      descripcion: 'Cierre de sesión.',
       modulo: 'Autenticación',
     })
     if (supabase) {
-      await supabase.auth.signOut()
+      // scope 'local': cierra este dispositivo. "Cerrar otras sesiones" está en el Centro de Seguridad.
+      await supabase.auth.signOut({ scope: 'local' })
     }
     setSesion(null)
-    setUsuarioLocal(null)
+    setVista('inicio')
+    queryClient.clear()
     notificarExito('Sesión cerrada.')
   }
 
@@ -992,19 +756,15 @@ function App() {
     }, {})
 
     Object.entries(agrupado).forEach(([idProductor, lista]) => {
-      let suma = 0
-      let conteo = 0
-
+      let cajas = 0
+      let cestas = 0
       lista.forEach((rep) => {
-        rep.detalle_reporte.forEach((detalle) => {
-          const calc = computeDailyTotals(detalle)
-          suma += (calc.rendimientoA + calc.rendimientoH) / 2
-          conteo += 1
-        })
+        const t = computeWeeklyTotals(rep)
+        cajas += t.totalBoxes
+        cestas += t.cestasA + t.cestasH
       })
-
       mapa.set(idProductor, {
-        promedio: conteo > 0 ? suma / conteo : 0,
+        promedio: rendimientoGlobal(cajas, cestas),
         ultimaSemana: lista[0] ? `SEM ${lista[0].semana} - ${lista[0].anio}` : 'Sin registros',
         reportes: lista.length,
       })
@@ -1012,266 +772,6 @@ function App() {
 
     return mapa
   }, [qReportesGlobal.data])
-
-  const dashboardData = useMemo(() => {
-    const productores = qProductores.data ?? []
-    const mapaProductores = new Map(productores.map((item) => [item.id, item]))
-    const reportes = qReportesGlobal.data ?? []
-    const hoy = format(new Date(), 'yyyy-MM-dd')
-
-    const resumenSimple = (lista: Reporte[]) => {
-      let total = 0
-      let sumaRend = 0
-      let countRend = 0
-      lista.forEach((rep) => {
-        const totalRep = computeWeeklyTotals(rep)
-        const rendRep = weeklyRendimiento(rep)
-        total += totalRep.totalBoxes
-        sumaRend += (rendRep.rendimientoA + rendRep.rendimientoH) / 2
-        countRend += 1
-      })
-      return {
-        total,
-        promedio: countRend > 0 ? sumaRend / countRend : 0,
-        cantidad: lista.length,
-      }
-    }
-
-    const filtrarPorRango = (lista: Reporte[], rango: DashboardRango, desde: string, hasta: string) => {
-      if (!desde || !hasta) return lista
-
-      if (rango === 'hoy') {
-        return lista.filter((rep) => rep.fecha_inicio === hoy)
-      }
-
-      if (rango === 'semana') {
-        const actual = obtenerSemanaAnio(hoy)
-        return lista.filter((rep) => rep.semana === actual.semana && rep.anio === actual.anio)
-      }
-
-      if (rango === 'mes') {
-        const mes = format(new Date(), 'yyyy-MM')
-        return lista.filter((rep) => format(parseISO(rep.fecha_inicio), 'yyyy-MM') === mes)
-      }
-
-      if (rango === 'anio') {
-        const anio = format(new Date(), 'yyyy')
-        return lista.filter((rep) => String(rep.anio) === anio)
-      }
-
-      return lista.filter((rep) => rep.fecha_inicio >= desde && rep.fecha_fin <= hasta)
-    }
-
-    const reportesActuales = filtrarPorRango(reportes, filtroDashboard, dashboardDesde, dashboardHasta)
-
-    const referenciaAnterior = format(addDays(new Date(), -1), 'yyyy-MM-dd')
-    const semanaAnterior = obtenerSemanaAnio(format(addDays(new Date(), -7), 'yyyy-MM-dd'))
-    const mesAnterior = format(addDays(startOfMonth(new Date()), -1), 'yyyy-MM')
-    const anioAnterior = String(Number(format(new Date(), 'yyyy')) - 1)
-
-    let reportesAnteriores: Reporte[] = []
-    if (filtroDashboard === 'hoy') {
-      reportesAnteriores = reportes.filter((rep) => rep.fecha_inicio === referenciaAnterior)
-    } else if (filtroDashboard === 'semana') {
-      reportesAnteriores = reportes.filter(
-        (rep) => rep.semana === semanaAnterior.semana && rep.anio === semanaAnterior.anio,
-      )
-    } else if (filtroDashboard === 'mes') {
-      reportesAnteriores = reportes.filter(
-        (rep) => format(parseISO(rep.fecha_inicio), 'yyyy-MM') === mesAnterior,
-      )
-    } else if (filtroDashboard === 'anio') {
-      reportesAnteriores = reportes.filter((rep) => String(rep.anio) === anioAnterior)
-    } else {
-      const diffMs = Math.max(1, parseISO(dashboardHasta).getTime() - parseISO(dashboardDesde).getTime())
-      const diffDays = Math.max(1, Math.floor(diffMs / 86400000) + 1)
-      const prevHasta = format(addDays(parseISO(dashboardDesde), -1), 'yyyy-MM-dd')
-      const prevDesde = format(addDays(parseISO(prevHasta), -(diffDays - 1)), 'yyyy-MM-dd')
-      reportesAnteriores = reportes.filter(
-        (rep) => rep.fecha_inicio >= prevDesde && rep.fecha_fin <= prevHasta,
-      )
-    }
-
-    const weeklyMap = new Map<string, { orden: number; semana: string; total: number }>()
-    const dailyMap = new Map<string, number>()
-    const producerMap = new Map<
-      string,
-      {
-        id: string
-        nombre: string
-        codigo: string
-        totalBoxes: number
-        totalAmericana: number
-        totalHindu: number
-        cestasA: number
-        cestasH: number
-      }
-    >()
-
-    let totalCajas = 0
-    let totalAmericana = 0
-    let totalHindu = 0
-    let sumaRendimiento = 0
-    let conteoRendimiento = 0
-
-    const reportesOrdenados = [...reportesActuales].sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio))
-
-    reportesOrdenados.forEach((rep) => {
-      const totalRep = computeWeeklyTotals(rep)
-      const rendRep = weeklyRendimiento(rep)
-      totalCajas += totalRep.totalBoxes
-      totalAmericana += totalRep.totalAmericana
-      totalHindu += totalRep.totalHindu
-      sumaRendimiento += (rendRep.rendimientoA + rendRep.rendimientoH) / 2
-      conteoRendimiento += 1
-
-      const wkKey = llaveSemana(rep.semana, rep.anio)
-      const wkExistente = weeklyMap.get(wkKey)
-      weeklyMap.set(wkKey, {
-        orden: rep.anio * 100 + rep.semana,
-        semana: `S${rep.semana}-${rep.anio}`,
-        total: (wkExistente?.total ?? 0) + totalRep.totalBoxes,
-      })
-
-      const prod = mapaProductores.get(rep.productor_id)
-      const prodExistente = producerMap.get(rep.productor_id)
-      producerMap.set(rep.productor_id, {
-        id: rep.productor_id,
-        nombre: prod?.nombre ?? 'Sin nombre',
-        codigo: prod?.codigo ?? 'N/A',
-        totalBoxes: (prodExistente?.totalBoxes ?? 0) + totalRep.totalBoxes,
-        totalAmericana: (prodExistente?.totalAmericana ?? 0) + totalRep.totalAmericana,
-        totalHindu: (prodExistente?.totalHindu ?? 0) + totalRep.totalHindu,
-        cestasA: prodExistente?.cestasA ?? 0,
-        cestasH: prodExistente?.cestasH ?? 0,
-      })
-
-      rep.detalle_reporte.forEach((detalle) => {
-        const daily = computeDailyTotals(detalle)
-        dailyMap.set(detalle.fecha, (dailyMap.get(detalle.fecha) ?? 0) + daily.totalBoxes)
-        const prodDetalle = producerMap.get(rep.productor_id)
-        if (prodDetalle) {
-          prodDetalle.cestasA += detalle.cestas_a
-          prodDetalle.cestasH += detalle.cestas_h
-        }
-      })
-    })
-
-    const productoresResumen = Array.from(producerMap.values()).map((item) => {
-      const rendimientoA = item.cestasA > 0 ? item.totalAmericana / item.cestasA : 0
-      const rendimientoH = item.cestasH > 0 ? item.totalHindu / item.cestasH : 0
-      return {
-        ...item,
-        rendimientoA,
-        rendimientoH,
-        rendimientoPromedio: (rendimientoA + rendimientoH) / 2,
-      }
-    })
-
-    const weeklyTrend = Array.from(weeklyMap.values())
-      .sort((a, b) => a.orden - b.orden)
-      .slice(-14)
-      .map((item) => ({ semana: item.semana, totalCajas: item.total }))
-
-    const sparkline = weeklyTrend.slice(-8).map((item) => ({ valor: item.totalCajas }))
-
-    let acumulado = 0
-    const produccionAcumulada = Array.from(dailyMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([fecha, total]) => {
-        acumulado += total
-        return { fecha, total, acumulado }
-      })
-
-    const topProductores = [...productoresResumen].sort((a, b) => b.totalBoxes - a.totalBoxes).slice(0, 10)
-    const rendimientoPorProductor = [...productoresResumen]
-      .sort((a, b) => b.rendimientoPromedio - a.rendimientoPromedio)
-      .slice(0, 10)
-
-    const top5 = [...productoresResumen].sort((a, b) => b.rendimientoPromedio - a.rendimientoPromedio).slice(0, 5)
-
-    const pieDistribucion = [
-      { name: 'Americana', value: totalAmericana },
-      { name: 'Hindú', value: totalHindu },
-    ]
-
-    const promedioRendimiento = conteoRendimiento > 0 ? sumaRendimiento / conteoRendimiento : 0
-
-    const mejor = top5[0] ?? null
-    const peor = [...productoresResumen].sort((a, b) => a.rendimientoPromedio - b.rendimientoPromedio)[0] ?? null
-
-    const mesesUnicos = new Set(reportesOrdenados.map((item) => item.fecha_inicio.slice(0, 7))).size
-    const promedioDiario = produccionAcumulada.length > 0 ? totalCajas / produccionAcumulada.length : 0
-    const promedioSemanal = weeklyTrend.length > 0 ? totalCajas / weeklyTrend.length : 0
-    const promedioMensual = mesesUnicos > 0 ? totalCajas / mesesUnicos : 0
-
-    const mayorProduccion = weeklyTrend.length > 0 ? Math.max(...weeklyTrend.map((item) => item.totalCajas)) : 0
-    const menorProduccion = weeklyTrend.length > 0 ? Math.min(...weeklyTrend.map((item) => item.totalCajas)) : 0
-
-    const ultimosReportes = reportesOrdenados.slice(0, 8).map((rep) => {
-      const rend = weeklyRendimiento(rep)
-      const estado = infoRendimiento(rend.rendimientoA, rend.rendimientoH)
-      const productor = mapaProductores.get(rep.productor_id)
-      return {
-        id: rep.id,
-        fecha: rep.fecha_inicio,
-        productor: productor?.nombre ?? 'Sin nombre',
-        totalCajas: computeWeeklyTotals(rep).totalBoxes,
-        rendimiento: ((rend.rendimientoA + rend.rendimientoH) / 2).toFixed(2),
-        estado,
-      }
-    })
-
-    const previo = resumenSimple(reportesAnteriores)
-
-    const comparar = (actual: number, anterior: number) => {
-      if (!anterior) return null
-      return ((actual - anterior) / anterior) * 100
-    }
-
-    return {
-      reportesActuales,
-      resumen: {
-        totalCajas,
-        totalAmericana,
-        totalHindu,
-        promedioRendimiento,
-        reportes: reportesActuales.length,
-        productores: productoresActivos.length,
-        mejor,
-        peor,
-      },
-      comparativas: {
-        totalCajas: comparar(totalCajas, previo.total),
-        reportes: comparar(reportesActuales.length, previo.cantidad),
-        promedioRendimiento: comparar(promedioRendimiento, previo.promedio),
-      },
-      indicadores: {
-        promedioDiario,
-        promedioSemanal,
-        promedioMensual,
-        mayorProduccion,
-        menorProduccion,
-        productoresActivos: productoresActivos.length,
-        totalReportes: reportesActuales.length,
-      },
-      weeklyTrend,
-      topProductores,
-      rendimientoPorProductor,
-      pieDistribucion,
-      produccionAcumulada,
-      sparkline,
-      ultimosReportes,
-      top5,
-    }
-  }, [
-    dashboardDesde,
-    dashboardHasta,
-    filtroDashboard,
-    productoresActivos.length,
-    qProductores.data,
-    qReportesGlobal.data,
-  ])
 
   const auditoriaRegistros = useMemo(() => qAuditoria.data ?? [], [qAuditoria.data])
 
@@ -1317,8 +817,8 @@ function App() {
   const auditoriaOrdenada = useMemo(() => {
     const sorted = [...auditoriaFiltrada]
     sorted.sort((a, b) => {
-      let left = ''
-      let right = ''
+      let left: string
+      let right: string
 
       if (auditoriaOrdenColumna === 'fecha') {
         left = a.createdAt.slice(0, 10)
@@ -1590,8 +1090,8 @@ function App() {
     // Validación de permisos en backend/servicio
     try {
       validarPermisoEscritura(rolUsuario, formProductor.id ? 'editar este productor' : 'crear nuevos productores')
-    } catch (err: any) {
-      notificarError(err.message)
+    } catch (err) {
+      notificarError(err instanceof Error ? err.message : String(err))
       return
     }
 
@@ -1657,8 +1157,8 @@ function App() {
   }
 
   const abrirEdicionProductor = (item: Productor) => {
-    if (esSupervisor) {
-      notificarError('Acceso denegado: El modo supervisor es de solo lectura.')
+    if (!permisos.canEditProducers) {
+      notificarError('Acceso denegado: tu rol es de solo lectura.')
       return
     }
 
@@ -1681,8 +1181,8 @@ function App() {
   const alternarEstado = async (item: Productor) => {
     try {
       validarPermisoEscritura(rolUsuario, 'cambiar el estado del productor')
-    } catch (err: any) {
-      notificarError(err.message)
+    } catch (err) {
+      notificarError(err instanceof Error ? err.message : String(err))
       return
     }
 
@@ -1705,8 +1205,8 @@ function App() {
   }
 
   const eliminarProductor = async (item: Productor) => {
-    if (!esSuperAdmin) {
-      notificarError('Acceso denegado: Solo el Administrador Principal puede eliminar productores.')
+    if (!permisos.canDeleteProducers) {
+      notificarError('Acceso denegado: solo el Super Admin puede eliminar productores.')
       return
     }
 
@@ -1780,12 +1280,25 @@ function App() {
 
     try {
       validarPermisoEscritura(rolUsuario, 'guardar o actualizar registros de captura')
-    } catch (err: any) {
-      notificarError(err.message)
+    } catch (err) {
+      notificarError(err instanceof Error ? err.message : String(err))
       return
     }
 
-    if (!usuarioActivo || !productorActivoId) return
+    if (!usuarioActivo || !productorActivoId) {
+      notificarError('Selecciona un productor antes de guardar.')
+      return
+    }
+
+    const errorValidacion = validarCapturaDiaria(formCaptura, {
+      hoy: fechaEnHonduras(),
+      rango: reporteEnEdicion ? { inicio: reporteEnEdicion.fecha_inicio, fin: reporteEnEdicion.fecha_fin } : null,
+    })
+    if (errorValidacion) {
+      setRetroalimentacion(errorValidacion)
+      notificarError(errorValidacion)
+      return
+    }
 
     setRetroalimentacion('Guardando captura...')
 
@@ -1799,13 +1312,11 @@ function App() {
       hindu_4: toNumber(formCaptura.hindu_4),
       hindu_5: toNumber(formCaptura.hindu_5),
       hindu_7: toNumber(formCaptura.hindu_7),
-      observaciones: formCaptura.observaciones || null,
+      observaciones: formCaptura.observaciones.trim() || null,
     }
 
     if (!supabase) {
-      setRetroalimentacion('Captura simulada guardada.')
-      notificarExito('Captura guardada.')
-      resetCaptura()
+      notificarError('Sin conexión con la base de datos: la captura no se guardó.')
       return
     }
 
@@ -2001,12 +1512,12 @@ function App() {
   }
 
   const eliminarReporte = async (reporteId: string) => {
-    if (esSupervisor) {
-      notificarError('Acceso denegado: El modo supervisor es de solo lectura.')
+    if (!permisos.canDeleteRecords) {
+      notificarError('Acceso denegado: tu rol no puede eliminar registros.')
       return
     }
 
-    if (!window.confirm('¿Seguro que deseas eliminar toda la semana?')) return
+    if (!window.confirm('¿Seguro que deseas eliminar toda la semana? Esta acción no se puede deshacer.')) return
 
     if (supabase) {
       const { error: errorDetalle } = await supabase.from('detalle_reporte').delete().eq('reporte_id', reporteId)
@@ -2140,7 +1651,7 @@ function App() {
     notificarExito('CSV exportado con éxito.')
   }
 
-  const exportarExcelGeneral = (filas: FilaReporteGeneralSemanal[], nombre: string) => {
+  const exportarExcelGeneral = async (filas: FilaReporteGeneralSemanal[], nombre: string) => {
     if (filas.length === 0) {
       notificarError('No hay datos para exportar.')
       return
@@ -2156,7 +1667,12 @@ function App() {
       TotalCajasEmpacadas: fila.totalCajasEmpacadas,
     }))
 
-    exportRowsToExcel(rows, `${nombre}.xlsx`, 'Reporte General Semanal')
+    try {
+      await exportRowsToExcel(rows, `${nombre}.xlsx`, 'Reporte General Semanal')
+    } catch (err) {
+      notificarError(`No se pudo exportar: ${err instanceof Error ? err.message : String(err)}`)
+      return
+    }
     void registrarEvento({
       tipo: 'export',
       accion: 'EXPORT_EXCEL_REPORTE_GENERAL',
@@ -2167,10 +1683,60 @@ function App() {
     notificarExito('Excel exportado con éxito.')
   }
 
+  const exportarReporteProductor = async (formato: 'pdf' | 'xlsx' | 'png' | 'csv') => {
+    if (!reporteSemanalActivo) {
+      notificarError('No hay datos registrados en la semana seleccionada para exportar.')
+      return
+    }
+    const criterio = obtenerSemanaAnio(fechaReporteProductor)
+    const slug = (productorActivo?.nombre ?? 'productor')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+    const base = `reporte-${slug}-${llaveSemana(criterio.semana, criterio.anio)}`
+    if (formato === 'csv') {
+      exportarCsv([reporteSemanalActivo], base)
+      return
+    }
+    const archivo = `${base}.${formato}`
+    try {
+      const mod = await cargarReporteEmpaque()
+      if (formato === 'xlsx') {
+        await mod.exportarReporteEmpaqueExcel(reporteSemanalActivo, productorActivo, archivo)
+      } else {
+        const el = document.getElementById('reporte-empaque-productor')
+        if (!el) throw new Error('El reporte no está visible en pantalla.')
+        if (formato === 'pdf') await mod.exportarReporteEmpaquePDF(el, archivo)
+        else await mod.exportarReporteEmpaquePNG(el, archivo)
+      }
+      void registrarEvento({
+        tipo: 'export',
+        accion: `EXPORT_${formato.toUpperCase()}_REPORTE_PRODUCTOR`,
+        descripcion: `Se exportó el reporte de ${productorActivo?.nombre ?? 'N/A'} (semana ${criterio.semana}-${criterio.anio}) en ${formato.toUpperCase()}.`,
+        modulo: 'Reportes',
+        metadata: { archivo, reporteId: reporteSemanalActivo.id },
+      })
+      notificarExito(`${formato.toUpperCase()} exportado con éxito.`)
+    } catch (err) {
+      notificarError(`No se pudo exportar: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
   const exportarZonaPdf = async (zoneId: string, nombre: string) => {
     const element = document.getElementById(zoneId)
     if (!element) return
-    await exportElementToPdf(element, `${nombre}.pdf`)
+    if (zoneId === 'zona-reporte-general' && filasGeneralSemanal.length === 0) {
+      notificarError('No hay datos para exportar en la semana seleccionada.')
+      return
+    }
+    try {
+      await exportElementToPdf(element, `${nombre}.pdf`)
+    } catch (err) {
+      notificarError(`No se pudo exportar el PDF: ${err instanceof Error ? err.message : String(err)}`)
+      return
+    }
     void registrarEvento({
       tipo: 'export',
       accion: 'EXPORT_PDF',
@@ -2184,7 +1750,16 @@ function App() {
   const exportarZonaPng = async (zoneId: string, nombre: string) => {
     const element = document.getElementById(zoneId)
     if (!element) return
-    await exportElementToImage(element, `${nombre}.png`)
+    if (zoneId === 'zona-reporte-general' && filasGeneralSemanal.length === 0) {
+      notificarError('No hay datos para exportar en la semana seleccionada.')
+      return
+    }
+    try {
+      await exportElementToImage(element, `${nombre}.png`)
+    } catch (err) {
+      notificarError(`No se pudo exportar el PNG: ${err instanceof Error ? err.message : String(err)}`)
+      return
+    }
     void registrarEvento({
       tipo: 'export',
       accion: 'EXPORT_PNG',
@@ -2262,7 +1837,7 @@ function App() {
     notificarExito('CSV exportado con éxito.')
   }
 
-  const exportarAuditoriaExcel = (rows: EventoAuditoria[], nombre: string) => {
+  const exportarAuditoriaExcel = async (rows: EventoAuditoria[], nombre: string) => {
     if (rows.length === 0) {
       notificarError('No hay datos para exportar.')
       return
@@ -2278,7 +1853,12 @@ function App() {
       Descripcion: item.descripcion,
     }))
 
-    exportRowsToExcel(output, `${nombre}.xlsx`, 'Auditoria')
+    try {
+      await exportRowsToExcel(output, `${nombre}.xlsx`, 'Auditoria')
+    } catch (err) {
+      notificarError(`No se pudo exportar: ${err instanceof Error ? err.message : String(err)}`)
+      return
+    }
     void registrarEvento({
       tipo: 'export',
       accion: 'EXPORT_EXCEL_AUDITORIA',
@@ -2306,748 +1886,282 @@ function App() {
 
   const estadoPreview = infoRendimiento(preview.rendimientoA, preview.rendimientoH)
 
-  const eficienciaChartData = useMemo(() => {
-    return [...dashboardData.rendimientoPorProductor]
-      .sort((a, b) => b.rendimientoPromedio - a.rendimientoPromedio)
-      .slice(0, 15)
-  }, [dashboardData.rendimientoPorProductor])
-
-  const kpiCards = [
-    {
-      title: 'Productores Registrados',
-      desc: 'En operación activa',
-      icon: Users,
-      value: dashboardData.resumen.productores,
-      decimals: 0,
-      delta: dashboardData.comparativas.reportes,
-      color: '#15803d',
-      link: 'productores' as const,
-    },
-    {
-      title: 'Reportes Semanales',
-      desc: TITULOS_FILTRO_DASHBOARD[filtroDashboard],
-      icon: FileText,
-      value: dashboardData.resumen.reportes,
-      decimals: 0,
-      delta: dashboardData.comparativas.reportes,
-      color: '#2563eb',
-      link: 'reportes' as const,
-    },
-    {
-      title: 'Producción Total (Cajas)',
-      desc: 'Consolidado período',
-      icon: BarChart3,
-      value: dashboardData.resumen.totalCajas,
-      decimals: 0,
-      delta: dashboardData.comparativas.totalCajas,
-      color: '#d97706',
-      link: 'reportes' as const,
-    },
-    {
-      title: 'Rendimiento Promedio',
-      desc: 'Eficiencia de empaque',
-      icon: Activity,
-      value: dashboardData.resumen.promedioRendimiento,
-      decimals: 2,
-      delta: dashboardData.comparativas.promedioRendimiento,
-      color: '#15803d',
-      link: 'reportes' as const,
-    },
-    {
-      title: 'Mayor Rendimiento',
-      desc: dashboardData.resumen.mejor?.nombre ?? 'Sin registros',
-      icon: Trophy,
-      value: dashboardData.resumen.mejor?.rendimientoPromedio ?? 0,
-      decimals: 2,
-      delta: null,
-      color: '#d97706',
-      link: 'productores' as const,
-    },
-    {
-      title: 'Producción Americana',
-      desc: 'Variedad Americana',
-      icon: TrendingUp,
-      value: dashboardData.resumen.totalAmericana,
-      decimals: 0,
-      delta: null,
-      color: '#15803d',
-      link: 'reportes' as const,
-    },
-    {
-      title: 'Producción Hindú',
-      desc: 'Variedad Hindú',
-      icon: CalendarDays,
-      value: dashboardData.resumen.totalHindu,
-      decimals: 0,
-      delta: null,
-      color: '#7c3aed',
-      link: 'reportes' as const,
-    },
-    {
-      title: 'Protección y Accesos',
-      desc: `Rol: ${rolUsuario}`,
-      icon: ShieldCheck,
-      value: esSuperAdmin ? 3 : 1,
-      decimals: 0,
-      delta: null,
-      color: '#0891b2',
-      link: 'seguridad' as const,
-    },
-  ]
-
-  // 1. Mostrar Splash Screen inicial
-  if (!splashCompletado) {
-    return <SplashScreen onFinish={() => setSplashCompletado(true)} />
+  // 1. Splash inicial (variante navideña en diciembre 2026)
+  if (!splashCompletado || !sesionCargada) {
+    return <SplashScreen navidad={navidad} onFinish={() => setSplashCompletado(true)} />
   }
 
-  // 2. Si no hay sesión autenticada
-  if (!usuarioActivo) {
-    if (modoBiometriaDesbloqueo && credencialesDispositivo.length > 0) {
-      return (
-        <BiometricUnlockView
-          usuarioNombre={usuarioNombre}
-          usuarioEmail={usuarioEmail}
-          usuarioFoto={usuarioFoto}
-          usuarioRol={rolUsuario}
-          credencialesRegistradas={credencialesDispositivo}
-          onDesbloqueoExitoso={() => {
-            setUsuarioLocal({
-              id: 'user_active_bio',
-              email: usuarioEmail,
-              user_metadata: { nombre: usuarioNombre, rol: rolUsuario },
-            })
-            notificarExito(`✓ Desbloqueo biométrico exitoso. Bienvenido, ${usuarioNombre}.`)
-          }}
-          onCambiarAContrasena={() => setModoBiometriaDesbloqueo(false)}
-          onCambiarUsuario={() => setModoBiometriaDesbloqueo(false)}
-          onNotificarError={notificarError}
-        />
-      )
-    }
-
+  // 2. Enlace de recuperación de contraseña
+  if (modoRecuperacion && usuarioActivo) {
     return (
-      <PantallaLogin
-        onLoginExitoso={(user) => {
-          setUsuarioLocal(user)
-          notificarExito(`✓ Bienvenido a DeereMax, ${formatearNombreUsuario(user.email || 'usuario')}.`)
+      <PantallaNuevaContrasena
+        onCompletado={() => {
+          setModoRecuperacion(false)
+          notificarExito('Contraseña actualizada. ¡Bienvenido!')
+          void registrarEventoAuditoria({
+            tipo: 'auth',
+            accion: 'PASSWORD_RECUPERADA',
+            descripcion: 'Contraseña restablecida mediante enlace de recuperación.',
+            modulo: 'Autenticación',
+          })
         }}
-        onVerificarBiometria={() => setModoBiometriaDesbloqueo(true)}
       />
     )
   }
 
+  // 3. Sin sesión autenticada en Supabase -> login (no existen accesos alternativos)
+  if (!usuarioActivo) {
+    return (
+      <>
+        {navidad && nieveActivada && <NevadaSutil />}
+        <PantallaLogin navidad={navidad} mensajeInicial={mensajeLogin} />
+      </>
+    )
+  }
+
+  // 4. Perfil/rol aún cargando o con error de red
+  if (qPerfilUsuario.isPending) {
+    return (
+      <div className="pantalla-carga-perfil">
+        <CargandoVista />
+      </div>
+    )
+  }
+  if (qPerfilUsuario.isError) {
+    return (
+      <div className="login-page login-premium">
+        <main className="login-card">
+          <h1 className="login-titulo">No pudimos verificar tu acceso</h1>
+          <p className="login-ayuda">Revisa tu conexión a internet e intenta de nuevo.</p>
+          <button type="button" className="login-submit" onClick={() => void qPerfilUsuario.refetch()}>
+            Reintentar
+          </button>
+          <button type="button" className="ghost" onClick={() => void cerrarSesionUsuario()}>
+            <LogOut size={16} /> Cerrar sesión
+          </button>
+        </main>
+      </div>
+    )
+  }
+
+  // 5. Autenticado pero sin rol autorizado o cuenta desactivada
+  if (!rolUsuario) {
+    return (
+      <PantallaAccesoPendiente
+        email={usuarioActivo.email ?? ''}
+        inactivo={qPerfilUsuario.data?.estado === 'inactivo'}
+        onCerrarSesion={() => void cerrarSesionUsuario()}
+      />
+    )
+  }
+
+  const abrirReporteEnVista = (rep: Reporte) => {
+    setProductorActivoId(rep.productor_id)
+    setFechaReporteProductor(rep.fecha_inicio)
+    setVista('reportes')
+    window.scrollTo({ top: 0 })
+  }
+
+  const seccionesMenu: Array<{ titulo: string; items: Array<{ vista: Vista; texto: string; icono: typeof Home }> }> = [
+    { titulo: 'General', items: [{ vista: 'inicio', texto: 'Dashboard', icono: LayoutDashboard }] },
+    {
+      titulo: 'Operaciones',
+      items: [
+        { vista: 'productores', texto: 'Productores', icono: Users },
+        ...(permisos.canEditReports ? [{ vista: 'captura' as Vista, texto: 'Captura semanal', icono: ClipboardList }] : []),
+      ],
+    },
+    {
+      titulo: 'Análisis',
+      items: [
+        { vista: 'reportes', texto: 'Reportes ejecutivos', icono: FileText },
+        { vista: 'historial', texto: 'Historial', icono: History },
+        ...(permisos.canViewAudit ? [{ vista: 'auditoria' as Vista, texto: 'Auditoría', icono: Activity }] : []),
+      ],
+    },
+    {
+      titulo: 'Administración',
+      items: [
+        ...(permisos.canManageUsers ? [{ vista: 'usuarios' as Vista, texto: 'Usuarios', icono: Crown }] : []),
+        { vista: 'seguridad', texto: 'Seguridad', icono: ShieldCheck },
+        { vista: 'configuracion', texto: 'Configuración', icono: Settings },
+      ],
+    },
+  ]
+
+
   return (
     <div className={`dm-app ${menuAbierto ? 'menu-abierto' : ''}`}>
-      {/* Banner de Modo Supervisor (Solo Lectura) */}
-      {esSupervisor && <ModoSupervisorBadge variante="banner" />}
-
+      <a href="#contenido-principal" className="skip-link">Saltar al contenido</a>
+      {navidad && nieveActivada && vista === 'inicio' && <NevadaSutil />}
       <header className="barra-superior print-hidden">
+        {navidad && <span className="guirnalda-navidad" aria-hidden="true" />}
         <button
           className="boton-menu"
           onClick={() => setMenuAbierto((v) => !v)}
-          aria-label="Abrir menú"
+          aria-label={menuAbierto ? 'Cerrar menú' : 'Abrir menú'}
+          aria-expanded={menuAbierto}
+          aria-controls="menu-lateral"
         >
           <Menu size={20} />
         </button>
 
         <div className="marca-top">
-          <Logo alt="DeereMax" />
+          <Logo alt="DeereMax" className="marca-top-logo" />
           <div className="marca-top-texto">
             <p className="ruta-top">{metaVista.breadcrumb}</p>
             <h1>{metaVista.modulo}</h1>
-            <p className="hidden md:block">
-              {formatoFechaLarga(ahora)} | {formatoHora(ahora)}
-            </p>
           </div>
         </div>
 
-        <div className="acciones-topbar flex items-center gap-2.5">
-          {/* Badge de rol en la barra superior */}
-          {esSupervisor ? (
-            <ModoSupervisorBadge className="hidden sm:inline-flex" />
-          ) : esSuperAdmin ? (
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 text-xs font-bold">
-              <Crown size={12} className="text-amber-600" /> Super Admin
+        <div className="acciones-topbar">
+          {vista !== 'inicio' && <RelojEncabezado />}
+          {esSupervisor && (
+            <span className="dm-chip dm-chip-neutro dm-chip-supervisor">
+              <Eye size={13} aria-hidden="true" /> <span>Modo supervisor · Solo lectura</span>
             </span>
-          ) : null}
-
-          {/* Centro de Notificaciones */}
-          <CentroNotificaciones
-            userId={usuarioActivo?.id}
-            onNavegar={(destino) => setVista(destino as Vista)}
-          />
-
-          {/* Selector de Modo Claro / Oscuro */}
+          )}
+          <CentroNotificaciones userId={usuarioActivo?.id} onNavegar={(destino) => setVista(destino as Vista)} />
           <ThemeToggle />
 
-          {/* Chip de Perfil de Usuario con Menú Desplegable */}
           <div className="relative" ref={menuUsuarioRef}>
-            <div
-              className="usuario-topbar-chip flex items-center gap-2 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 cursor-pointer hover:border-emerald-500 transition-all select-none"
+            <button
+              type="button"
+              className="usuario-topbar-chip"
               onClick={() => setMenuUsuarioAbierto((prev) => !prev)}
               title="Opciones de cuenta"
-              role="button"
-              tabIndex={0}
+              aria-haspopup="menu"
+              aria-expanded={menuUsuarioAbierto}
             >
-              <Avatar
-                src={usuarioFoto}
-                name={usuarioNombre}
-                size="sm"
-                type="user"
-                border={true}
-              />
-              <div className="hidden lg:block text-left">
-                <strong className="block text-xs text-slate-800 dark:text-white leading-tight">
-                  {usuarioNombre}
-                </strong>
-                <span className="block text-[10px] text-slate-500 leading-tight">
-                  {rolUsuario}
-                </span>
-              </div>
-            </div>
+              <Avatar src={usuarioFoto} name={usuarioNombre} size="sm" type="user" border={true} />
+              <span className="usuario-topbar-datos">
+                <strong>{usuarioNombre}</strong>
+                <small>{rolUsuario}</small>
+              </span>
+            </button>
 
-            {/* Menú Desplegable de Usuario al tocar el perfil */}
             {menuUsuarioAbierto && (
-              <div className="menu-usuario-dropdown absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-[1100] p-2 overflow-hidden animate-fadeIn max-sm:fixed max-sm:top-16 max-sm:left-4 max-sm:right-4 max-sm:w-auto max-sm:max-h-[calc(100vh-64px-72px-8px)] max-sm:overflow-y-auto">
-                <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 mb-1 flex items-center gap-3">
+              <div className="dm-menu-usuario" role="menu">
+                <div className="dm-menu-usuario-cabecera">
                   <Avatar src={usuarioFoto} name={usuarioNombre} size="md" type="user" border={true} />
-                  <div className="min-w-0 flex-1">
-                    <strong className="block text-xs text-slate-900 dark:text-white truncate">{usuarioNombre}</strong>
-                    <span className="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400">{rolUsuario}</span>
-                    <span className="block text-[10px] text-slate-500 truncate">{usuarioEmail}</span>
+                  <div>
+                    <strong>{usuarioNombre}</strong>
+                    <span className="dm-menu-usuario-rol">{rolUsuario}</span>
+                    <small>{usuarioEmail}</small>
                   </div>
                 </div>
-
-                <div className="space-y-0.5">
-                  <button
-                    type="button"
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all text-left font-medium"
-                    onClick={() => {
-                      setMenuUsuarioAbierto(false)
-                      setModalPerfilAbierto(true)
-                    }}
-                  >
-                    <User size={15} className="text-emerald-600" />
-                    <span>Mi Perfil</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all text-left font-medium"
-                    onClick={() => {
-                      setMenuUsuarioAbierto(false)
-                      setVista('seguridad')
-                    }}
-                  >
-                    <ShieldCheck size={15} className="text-emerald-600" />
-                    <span>Centro de Seguridad</span>
-                  </button>
-
-                  <div className="border-t border-slate-100 dark:border-slate-800 my-1 pt-1">
-                    <button
-                      type="button"
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl font-bold transition-all text-left"
-                      onClick={cerrarSesionUsuario}
-                    >
-                      <LogOut size={15} />
-                      <span>Cerrar Sesión</span>
-                    </button>
-                  </div>
-                </div>
+                <button type="button" role="menuitem" onClick={() => { setMenuUsuarioAbierto(false); setModalPerfilAbierto(true) }}>
+                  <User size={16} aria-hidden="true" /> Mi perfil
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setMenuUsuarioAbierto(false); setVista('seguridad') }}>
+                  <ShieldCheck size={16} aria-hidden="true" /> Centro de seguridad
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setMenuUsuarioAbierto(false); setVista('configuracion') }}>
+                  <Settings size={16} aria-hidden="true" /> Configuración
+                </button>
+                <button type="button" role="menuitem" className="dm-menu-salir" onClick={() => void cerrarSesionUsuario()}>
+                  <LogOut size={16} aria-hidden="true" /> Cerrar sesión
+                </button>
               </div>
             )}
           </div>
         </div>
       </header>
 
-      {/* Backdrop del Menú Lateral */}
-      <div
-        className={`fondo-menu ${menuAbierto ? 'visible' : ''}`}
-        onClick={() => setMenuAbierto(false)}
-      />
+      <div className={`fondo-menu ${menuAbierto ? 'visible' : ''}`} onClick={() => setMenuAbierto(false)} />
 
-      {/* Sidebar Ejecutivo */}
-      <aside className={`menu-lateral ${menuAbierto ? 'abierto' : ''} print-hidden flex flex-col h-full`}>
-        <div className="menu-encabezado flex items-center justify-between p-3.5 border-b border-white/10">
-          <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">Menú Principal</span>
-          <button
-            type="button"
-            className="boton-cerrar-drawer"
-            aria-label="Cerrar menú"
-            onClick={() => setMenuAbierto(false)}
-          >
+      <aside id="menu-lateral" className={`menu-lateral ${menuAbierto ? 'abierto' : ''} print-hidden`} aria-label="Menú principal">
+        <div className="menu-marca">
+          <span className="menu-logo-chip"><Logo alt="DeereMax" className="menu-logo" /></span>
+          <div className="menu-marca-texto">
+            <strong>DeereMax</strong>
+            <small>Gestión de producción</small>
+          </div>
+          <button type="button" className="boton-cerrar-drawer dm-icon-btn" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)}>
             <X size={18} />
           </button>
         </div>
 
-        {/* Tarjeta Informativa de Usuario en Sidebar (No Clickable) */}
-        <div className="menu-usuario-resumen flex items-center gap-3 p-3 mx-3 my-2 rounded-2xl bg-white/10 select-none">
-          <div className="relative flex-shrink-0">
-            <Avatar
-              src={usuarioFoto}
-              name={usuarioNombre}
-              size="md"
-              type="user"
-              border={true}
-            />
-            <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-slate-900" />
-          </div>
-          <div className="menu-usuario-datos flex-1 min-w-0">
-            <span className="block font-bold text-xs text-white truncate">{usuarioNombre}</span>
-            <small className="block text-[11px] text-emerald-200/80 truncate font-semibold">
-              {rolUsuario}
-            </small>
-            <small className="block text-[10px] text-slate-300/60 truncate">{usuarioEmail}</small>
-          </div>
-        </div>
-
-        {/* Navegación del Sidebar */}
-        <nav className="flex-1 py-2 px-3 flex flex-col justify-between overflow-y-auto min-h-0">
-          <div className="space-y-1">
-            <button
-              className={`menu-item w-full ${vista === 'inicio' ? 'activo' : ''}`}
-              onClick={() => {
-                setVista('inicio')
-                setMenuAbierto(false)
-              }}
-            >
-              <Home size={18} /> Inicio
-            </button>
-
-            {/* Opción explícita para ver y editar el perfil */}
-            <button
-              className="menu-item w-full text-slate-100 hover:text-white"
-              onClick={() => {
-                setModalPerfilAbierto(true)
-                setMenuAbierto(false)
-              }}
-            >
-              <User size={18} className="text-emerald-400" /> Mi Perfil
-            </button>
-
-            <button
-              className={`menu-item w-full ${vista === 'productores' ? 'activo' : ''}`}
-              onClick={() => {
-                setVista('productores')
-                setMenuAbierto(false)
-              }}
-            >
-              <Users size={18} /> Operaciones / Productores
-            </button>
-
-            <button
-              className={`menu-item w-full ${vista === 'reportes' ? 'activo' : ''}`}
-              onClick={() => {
-                setVista('reportes')
-                setMenuAbierto(false)
-              }}
-            >
-              <FileText size={18} /> Reportes Ejecutivos
-            </button>
-
-            {/* Auditoría — Solo Super Admin */}
-            {esSuperAdmin && (
-              <button
-                className={`menu-item w-full ${vista === 'auditoria' ? 'activo' : ''}`}
-                onClick={() => {
-                  setVista('auditoria')
-                  setMenuAbierto(false)
-                }}
-              >
-                <ClipboardList size={18} /> Auditoría y Actividad
-              </button>
-            )}
-
-            {/* Módulo exclusivo para Olman (Super Admin) */}
-            {esSuperAdmin && (
-              <button
-                className={`menu-item w-full ${vista === 'usuarios' ? 'activo' : ''}`}
-                onClick={() => {
-                  setVista('usuarios')
-                  setMenuAbierto(false)
-                }}
-              >
-                <Crown size={18} className="text-amber-400" /> Gestión de Usuarios
-              </button>
-            )}
-
-            <button
-              className={`menu-item w-full ${vista === 'seguridad' ? 'activo' : ''}`}
-              onClick={() => {
-                setVista('seguridad')
-                setMenuAbierto(false)
-              }}
-            >
-              <ShieldCheck size={18} /> Centro de Seguridad
-            </button>
-          </div>
-
-          <div className="pt-3 mt-auto border-t border-white/10 pb-8 mb-4">
-            <button
-              className="menu-item menu-item-salir w-full text-red-200 hover:text-white bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 rounded-xl font-bold"
-              onClick={cerrarSesionUsuario}
-            >
-              <LogOut size={18} /> Cerrar Sesión
-            </button>
-          </div>
+        <nav className="menu-nav">
+          {seccionesMenu.map((seccion) =>
+            seccion.items.length === 0 ? null : (
+              <div key={seccion.titulo} className="menu-seccion">
+                <p className="menu-seccion-titulo">{seccion.titulo}</p>
+                {seccion.items.map((item) => {
+                  const Icono = item.icono
+                  const activo = vista === item.vista
+                  return (
+                    <button
+                      key={item.vista}
+                      type="button"
+                      className={`menu-item ${activo ? 'activo' : ''}`}
+                      aria-current={activo ? 'page' : undefined}
+                      onClick={() => {
+                        if (item.vista === 'captura') resetCaptura()
+                        setVista(item.vista)
+                        setMenuAbierto(false)
+                      }}
+                    >
+                      <Icono size={18} aria-hidden="true" /> <span>{item.texto}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            ),
+          )}
         </nav>
+
+        <div className="menu-pie">
+          <button type="button" className="menu-perfil" onClick={() => { setModalPerfilAbierto(true); setMenuAbierto(false) }}>
+            <Avatar src={usuarioFoto} name={usuarioNombre} size="sm" type="user" border={true} />
+            <span>
+              <strong>{usuarioNombre}</strong>
+              <small>{rolUsuario}</small>
+            </span>
+          </button>
+          <button type="button" className="menu-item menu-item-salir" onClick={() => void cerrarSesionUsuario()}>
+            <LogOut size={18} aria-hidden="true" /> <span>Cerrar sesión</span>
+          </button>
+        </div>
       </aside>
 
       {/* Contenido Principal */}
-      <main className="contenido-principal">
-        {/* VISTA: PANEL DE CONTROL (DASHBOARD) */}
+      <main className="contenido-principal" id="contenido-principal" tabIndex={-1}>
         {vista === 'inicio' && (
-          <section className="seccion-vista dashboard-home">
-            <motion.article
-              className="dashboard-hero"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <div className="dashboard-hero-row flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="dashboard-title text-2xl font-black">
-                    Buenos días, {usuarioNombre} 👋
-                  </h2>
-                  <p className="dashboard-subtitle text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {esSuperAdmin
-                      ? 'Panel Ejecutivo Principal · Control Total'
-                      : esSupervisor
-                        ? 'Panel de Supervisión y Análisis · Modo Solo Lectura'
-                        : 'Panel de Operaciones de Producción y Empaque'}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="dashboard-filter-pill">
-                    <Filter size={14} /> {TITULOS_FILTRO_DASHBOARD[filtroDashboard]}
-                  </div>
-                </div>
-              </div>
-
-              {/* Filtros de Rango del Dashboard */}
-              <div className="dashboard-filters-grid mt-4">
-                <button
-                  type="button"
-                  className={`justify-center ${filtroDashboard === 'hoy' ? '' : 'ghost'}`}
-                  onClick={() => setFiltroDashboard('hoy')}
-                >
-                  Hoy
-                </button>
-                <button
-                  type="button"
-                  className={`justify-center ${filtroDashboard === 'semana' ? '' : 'ghost'}`}
-                  onClick={() => setFiltroDashboard('semana')}
-                >
-                  Últimos 7 días
-                </button>
-                <button
-                  type="button"
-                  className={`justify-center ${filtroDashboard === 'mes' ? '' : 'ghost'}`}
-                  onClick={() => setFiltroDashboard('mes')}
-                >
-                  Mes actual
-                </button>
-                <button
-                  type="button"
-                  className={`justify-center ${filtroDashboard === 'anio' ? '' : 'ghost'}`}
-                  onClick={() => setFiltroDashboard('anio')}
-                >
-                  Año en curso
-                </button>
-                <button
-                  type="button"
-                  className={`justify-center ${filtroDashboard === 'personalizado' ? '' : 'ghost'}`}
-                  onClick={() => setFiltroDashboard('personalizado')}
-                >
-                  Personalizado
-                </button>
-              </div>
-
-              {filtroDashboard === 'personalizado' && (
-                <div className="dashboard-custom-range mt-3">
-                  <label>
-                    Desde
-                    <input
-                      type="date"
-                      value={dashboardDesde}
-                      onChange={(e) => setDashboardDesde(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Hasta
-                    <input
-                      type="date"
-                      value={dashboardHasta}
-                      onChange={(e) => setDashboardHasta(e.target.value)}
-                    />
-                  </label>
-                </div>
-              )}
-            </motion.article>
-
-            {/* Accesos Rápidos según Rol */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
-              {!esSupervisor && (
-                <button
-                  type="button"
-                  className="p-3 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/40 hover:bg-emerald-100/70 transition-all flex items-center gap-2.5 text-left text-xs font-bold text-emerald-900 dark:text-emerald-200 shadow-xs"
-                  onClick={() => {
-                    resetCaptura()
-                    setVista('captura')
-                  }}
-                >
-                  <Plus size={18} className="text-emerald-600" />
-                  <span>+ Nueva Captura</span>
-                </button>
-              )}
-
-              {esSuperAdmin && (
-                <button
-                  type="button"
-                  className="p-3 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/40 hover:bg-amber-100/70 transition-all flex items-center gap-2.5 text-left text-xs font-bold text-amber-900 dark:text-amber-200 shadow-xs"
-                  onClick={() => setVista('usuarios')}
-                >
-                  <Crown size={18} className="text-amber-600" />
-                  <span>Gestión de Usuarios</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                className="p-3 rounded-2xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/60 dark:bg-blue-950/40 hover:bg-blue-100/70 transition-all flex items-center gap-2.5 text-left text-xs font-bold text-blue-900 dark:text-blue-200 shadow-xs"
-                onClick={() => setVista('reportes')}
-              >
-                <FileText size={18} className="text-blue-600" />
-                <span>Reportes Ejecutivos</span>
-              </button>
-
-              <button
-                type="button"
-                className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 transition-all flex items-center gap-2.5 text-left text-xs font-bold text-slate-800 dark:text-slate-200 shadow-xs"
-                onClick={() => setVista('seguridad')}
-              >
-                <ShieldCheck size={18} className="text-emerald-600" />
-                <span>Centro de Seguridad</span>
-              </button>
-            </div>
-
-            {/* Grid de Tarjetas KPI */}
-            <section className="dashboard-kpi-grid">
-              {kpiCards.map((kpi, idx) => {
-                const Icon = kpi.icon
-                const delta = kpi.delta
-                return (
-                  <motion.article
-                    key={kpi.title}
-                    className="dashboard-kpi-card dashboard-kpi-card--link"
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.04 }}
-                    whileHover={{ y: -4 }}
-                    onClick={() => setVista(kpi.link)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') setVista(kpi.link)
-                    }}
-                    aria-label={`Ir a ${kpi.title}`}
-                  >
-                    <div className="mb-2 flex items-center justify-between">
-                      <div className="rounded-xl p-2" style={{ backgroundColor: `${kpi.color}1f` }}>
-                        <Icon size={18} color={kpi.color} />
-                      </div>
-                      <div className="kpi-card-top-right">
-                        {typeof delta === 'number' && (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${delta >= 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'}`}
-                          >
-                            {delta >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
-                            {Math.abs(delta).toFixed(1)}%
-                          </span>
-                        )}
-                        <span className="kpi-nav-arrow" style={{ color: kpi.color }}>
-                          →
-                        </span>
-                      </div>
-                    </div>
-                    <p className="dashboard-kpi-label">{kpi.title}</p>
-                    <p className="dashboard-kpi-value">
-                      <AnimatedNumber value={kpi.value} decimals={kpi.decimals} />
-                    </p>
-                    <p className="dashboard-kpi-desc">{kpi.desc}</p>
-                    <Sparkline data={dashboardData.sparkline} color={kpi.color} />
-                  </motion.article>
-                )
-              })}
-            </section>
-
-            {/* Gráficos Ejecutivos */}
-            <section className="dashboard-charts-grid">
-              <article className="dashboard-panel dashboard-panel-large">
-                <h3 className="font-bold text-base mb-3 flex items-center justify-between">
-                  <span>Tendencia de Producción Semanal</span>
-                  <span className="text-xs text-slate-400 font-normal">Cajas Consolidadas</span>
-                </h3>
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={dashboardData.weeklyTrend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#d9e5d7" />
-                      <XAxis dataKey="semana" />
-                      <YAxis />
-                      <Tooltip />
-                      <Line
-                        type="monotone"
-                        dataKey="totalCajas"
-                        stroke="#1B5E20"
-                        strokeWidth={3}
-                        dot={{ r: 3 }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </article>
-
-              <article className="dashboard-panel dashboard-panel-small">
-                <h3 className="font-bold text-base mb-3">Distribución por Variedad</h3>
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={dashboardData.pieDistribucion}
-                        dataKey="value"
-                        nameKey="name"
-                        outerRadius={90}
-                        label
-                      >
-                        {dashboardData.pieDistribucion.map((entry, index) => (
-                          <Cell
-                            key={`${entry.name}-${index}`}
-                            fill={index === 0 ? '#1B5E20' : '#F9A825'}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </article>
-
-              <article className="dashboard-panel dashboard-panel-half">
-                <h3 className="font-bold text-base mb-3">Ranking de Productores</h3>
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={dashboardData.topProductores}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#d9e5d7" />
-                      <XAxis dataKey="nombre" hide />
-                      <YAxis />
-                      <Tooltip />
-                      <Bar dataKey="totalBoxes" fill="#2E7D32" radius={[6, 6, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </article>
-
-              <article className="dashboard-panel dashboard-panel-half">
-                <h3 className="font-bold text-base mb-3">Eficiencia por Productor</h3>
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={eficienciaChartData.slice(0, 8)} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#d9e5d7" />
-                      <XAxis type="number" />
-                      <YAxis type="category" dataKey="nombre" width={110} tick={{ fontSize: 11 }} />
-                      <Tooltip />
-                      <Bar
-                        dataKey="rendimientoPromedio"
-                        fill="#1B5E20"
-                        radius={[0, 6, 6, 0]}
-                        barSize={16}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </article>
-            </section>
-
-            {/* Tabla de Reportes Recientes & Indicadores */}
-            <section className="dashboard-lower-grid">
-              <article className="dashboard-panel dashboard-panel-table">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-bold text-base">Últimos Movimientos Registrados</h3>
-                  <button
-                    className="ghost text-xs py-1 px-2.5"
-                    onClick={() => setVista('reportes')}
-                  >
-                    Ver todos los reportes →
-                  </button>
-                </div>
-                <div className="overflow-auto">
-                  <table className="responsive-table">
-                    <thead>
-                      <tr>
-                        <th>Fecha</th>
-                        <th>Productor</th>
-                        <th>Producción</th>
-                        <th>Rendimiento</th>
-                        <th>Estado</th>
-                        <th>Acción</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dashboardData.ultimosReportes.map((fila) => (
-                        <tr key={fila.id}>
-                          <td data-label="Fecha">{fila.fecha}</td>
-                          <td data-label="Productor">{fila.productor}</td>
-                          <td data-label="Total cajas">{fila.totalCajas.toLocaleString('en-US')}</td>
-                          <td data-label="Rendimiento">{fila.rendimiento}</td>
-                          <td data-label="Estado">
-                            <span className={`estado-pill ${fila.estado.className}`}>
-                              {fila.estado.label}
-                            </span>
-                          </td>
-                          <td data-label="Acción">
-                            <button
-                              className="ghost text-xs py-1 px-2"
-                              onClick={() => setVista('reportes')}
-                            >
-                              <FileText size={13} /> Consultar
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </article>
-
-              <article className="dashboard-panel dashboard-panel-side">
-                <h3 className="font-bold text-base mb-3">Indicadores Operativos</h3>
-                <div className="dashboard-indicator-list space-y-2 text-xs">
-                  <div className="flex justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                    <span>Promedio diario:</span>
-                    <strong>{dashboardData.indicadores.promedioDiario.toFixed(2)} cajas</strong>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                    <span>Promedio semanal:</span>
-                    <strong>{dashboardData.indicadores.promedioSemanal.toFixed(2)} cajas</strong>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                    <span>Mayor producción semanal:</span>
-                    <strong>{dashboardData.indicadores.mayorProduccion} cajas</strong>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                    <span>Productores en operación:</span>
-                    <strong>{dashboardData.indicadores.productoresActivos} activos</strong>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                    <span>Total reportes consolidados:</span>
-                    <strong>{dashboardData.indicadores.totalReportes} reportes</strong>
-                  </div>
-                </div>
-              </article>
-            </section>
-          </section>
+          <Suspense fallback={<CargandoVista />}>
+            <DashboardEjecutivo
+              usuarioNombre={usuarioNombre}
+              usuarioId={usuarioActivo.id}
+              rol={rolUsuario}
+              navidad={navidad}
+              puedeEditar={permisos.canEditReports}
+              puedeVerAuditoriaCompleta={permisos.canViewAudit}
+              esSuperAdmin={esSuperAdmin}
+              productores={qProductores.data ?? []}
+              reportes={qReportesGlobal.data ?? []}
+              cargando={qProductores.isPending || qReportesGlobal.isPending}
+              error={qReportesGlobal.isError ? (qReportesGlobal.error as Error).message : qProductores.isError ? (qProductores.error as Error).message : null}
+              onNavegar={(v) => setVista(v)}
+              onAbrirReporte={abrirReporteEnVista}
+              onAbrirProductor={(p) => verHistorialProductor(p)}
+              onNuevaCaptura={() => {
+                resetCaptura()
+                setVista('captura')
+              }}
+            />
+          </Suspense>
         )}
+
+        {vista === 'historial' && (
+          <HistorialReportes
+            reportes={qReportesGlobal.data ?? []}
+            productores={qProductores.data ?? []}
+            cargando={qReportesGlobal.isPending}
+            onAbrirReporte={abrirReporteEnVista}
+          />
+        )}
+
+        {vista === 'configuracion' && <Configuracion onGuardado={notificarExito} />}
 
         {/* VISTA: OPERACIONES / PRODUCTORES */}
         {vista === 'productores' && (
@@ -3056,7 +2170,8 @@ function App() {
               <div className="barra-busqueda flex-1">
                 <input
                   type="search"
-                  placeholder="Buscar por código, nombre o finca..."
+                  placeholder="Buscar por nombre, código, finca o sector…"
+                  aria-label="Buscar productores"
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                 />
@@ -3228,7 +2343,7 @@ function App() {
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">{productorActivo?.nombre ?? 'Productor'}</h2>
                   <p className="text-xs text-slate-500">
-                    Código: {productorActivo?.codigo ?? 'N/A'} | Semana: {getWeekRange(format(ahora, 'yyyy-MM-dd')).weekStart} al {getWeekRange(format(ahora, 'yyyy-MM-dd')).weekEnd}
+                    Código: {productorActivo?.codigo ?? 'N/A'} | Semana en curso: {getWeekRange(fechaEnHonduras()).weekStart} al {getWeekRange(fechaEnHonduras()).weekEnd}
                   </p>
                 </div>
               </div>
@@ -3274,7 +2389,9 @@ function App() {
                     />
                   </label>
 
-                  <div className="grid-dos grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
+                  <fieldset className="dm-grupo">
+                    <legend>Cestas recibidas</legend>
+                  <div className="dm-campos dm-campos-2">
                     <label>
                       Cestas Americana
                       <input
@@ -3297,7 +2414,10 @@ function App() {
                     </label>
                   </div>
 
-                  <div className="grid-tres grid grid-cols-3 gap-3 my-2">
+                  </fieldset>
+                  <fieldset className="dm-grupo">
+                    <legend>Cajas empacadas · Americana</legend>
+                  <div className="dm-campos dm-campos-3">
                     <label>
                       Americana 4kg
                       <input type="text" inputMode="numeric" value={formCaptura.americana_4} onChange={(e) => onCambiarCaptura('americana_4', e.target.value)} readOnly={esSupervisor} />
@@ -3312,7 +2432,10 @@ function App() {
                     </label>
                   </div>
 
-                  <div className="grid-tres grid grid-cols-3 gap-3 my-2">
+                  </fieldset>
+                  <fieldset className="dm-grupo">
+                    <legend>Cajas empacadas · Hindú</legend>
+                  <div className="dm-campos dm-campos-3">
                     <label>
                       Hindú 4kg
                       <input type="text" inputMode="numeric" value={formCaptura.hindu_4} onChange={(e) => onCambiarCaptura('hindu_4', e.target.value)} readOnly={esSupervisor} />
@@ -3327,6 +2450,7 @@ function App() {
                     </label>
                   </div>
 
+                  </fieldset>
                   <label>
                     Observaciones
                     <textarea
@@ -3474,15 +2598,15 @@ function App() {
                             <button className="ghost text-xs py-1" onClick={() => setReporteEnFocoId(rep.id)}>
                               Ver
                             </button>
-                            {!esSupervisor && (
-                              <>
-                                <button className="ghost text-xs py-1" onClick={() => abrirEdicionReporte(rep)}>
-                                  <Pencil size={12} /> Editar
-                                </button>
-                                <button className="danger text-xs py-1" onClick={() => void eliminarReporte(rep.id)}>
-                                  Eliminar
-                                </button>
-                              </>
+                            {permisos.canEditReports && (
+                              <button className="ghost text-xs py-1" onClick={() => abrirEdicionReporte(rep)}>
+                                <Pencil size={12} aria-hidden="true" /> Editar
+                              </button>
+                            )}
+                            {permisos.canDeleteRecords && (
+                              <button className="danger text-xs py-1" onClick={() => void eliminarReporte(rep.id)}>
+                                Eliminar
+                              </button>
                             )}
                           </td>
                         </tr>
@@ -3534,52 +2658,16 @@ function App() {
               </div>
 
               <div className="acciones-linea export-actions">
-                <button
-                  className="export-action-button text-xs"
-                  onClick={async () => {
-                    if (!reporteSemanalActivo) return
-                    const el = document.getElementById('reporte-empaque-productor') as HTMLElement | null
-                    if (el) {
-                      const archivo = `reporte-productor-${llaveSemana(obtenerSemanaAnio(fechaReporteProductor).semana, obtenerSemanaAnio(fechaReporteProductor).anio)}.pdf`
-                      await exportarReporteEmpaquePDF(el, archivo)
-                    }
-                  }}
-                >
+                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('pdf')}>
                   <Download size={14} /> Exportar PDF
                 </button>
-                <button
-                  className="export-action-button text-xs"
-                  onClick={async () => {
-                    if (!reporteSemanalActivo) return
-                    const archivo = `reporte-productor-${llaveSemana(obtenerSemanaAnio(fechaReporteProductor).semana, obtenerSemanaAnio(fechaReporteProductor).anio)}.xlsx`
-                    await exportarReporteEmpaqueExcel(reporteSemanalActivo, productorActivo, archivo)
-                  }}
-                >
+                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('xlsx')}>
                   <Download size={14} /> Exportar Excel
                 </button>
-                <button
-                  className="export-action-button text-xs"
-                  onClick={async () => {
-                    if (!reporteSemanalActivo) return
-                    const el = document.getElementById('reporte-empaque-productor') as HTMLElement | null
-                    if (el) {
-                      const archivo = `reporte-productor-${llaveSemana(obtenerSemanaAnio(fechaReporteProductor).semana, obtenerSemanaAnio(fechaReporteProductor).anio)}.png`
-                      await exportarReporteEmpaquePNG(el, archivo)
-                    }
-                  }}
-                >
+                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('png')}>
                   <Download size={14} /> Exportar PNG
                 </button>
-                <button
-                  className="export-action-button text-xs"
-                  onClick={() => {
-                    if (!reporteSemanalActivo) return
-                    exportarCsv(
-                      [reporteSemanalActivo],
-                      `reporte-productor-${llaveSemana(obtenerSemanaAnio(fechaReporteProductor).semana, obtenerSemanaAnio(fechaReporteProductor).anio)}`,
-                    )
-                  }}
-                >
+                <button className="export-action-button text-xs" onClick={() => void exportarReporteProductor('csv')}>
                   <Download size={14} /> Exportar CSV
                 </button>
               </div>
@@ -3615,7 +2703,7 @@ function App() {
                 <button
                   className="export-action-button text-xs"
                   onClick={() =>
-                    exportarZonaPdf(
+                    void exportarZonaPdf(
                       'zona-reporte-general',
                       `reporte-general-${llaveSemana(obtenerSemanaAnio(fechaGeneral).semana, obtenerSemanaAnio(fechaGeneral).anio)}`,
                     )
@@ -3637,7 +2725,7 @@ function App() {
                 <button
                   className="export-action-button text-xs"
                   onClick={() =>
-                    exportarExcelGeneral(
+                    void exportarExcelGeneral(
                       filasGeneralSemanal,
                       `reporte-general-${llaveSemana(obtenerSemanaAnio(fechaGeneral).semana, obtenerSemanaAnio(fechaGeneral).anio)}`,
                     )
@@ -3719,7 +2807,7 @@ function App() {
         )}
 
         {/* VISTA: AUDITORÍA Y TRAZABILIDAD (SOLO SUPER ADMIN) */}
-        {vista === 'auditoria' && esSuperAdmin && (
+        {vista === 'auditoria' && permisos.canViewAudit && (
           <section className="seccion-vista">
             <article className="tarjeta-panel">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
@@ -3729,11 +2817,11 @@ function App() {
                     Auditoría y Trazabilidad del Sistema
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Historial cronológico completo e inmutable de eventos, inicios de sesión y exportaciones.
+                    Historial cronológico de eventos. Los registros no pueden modificarse ni eliminarse desde la aplicación.
                   </p>
                 </div>
                 <div className="acciones-linea export-actions">
-                  <button className="export-action-button text-xs" onClick={() => exportarAuditoriaExcel(auditoriaOrdenada, `auditoria-${format(new Date(), 'yyyyMMdd')}`)}>
+                  <button className="export-action-button text-xs" onClick={() => void exportarAuditoriaExcel(auditoriaOrdenada, `auditoria-${format(new Date(), 'yyyyMMdd')}`)}>
                     <Download size={14} /> Exportar Excel
                   </button>
                   <button className="export-action-button text-xs" onClick={() => exportarAuditoriaCsv(auditoriaOrdenada, `auditoria-${format(new Date(), 'yyyyMMdd')}`)}>
@@ -3822,6 +2910,13 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
+                    {auditoriaPaginada.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="text-center text-xs text-slate-500 py-6">
+                          {qAuditoria.isPending ? 'Cargando eventos…' : 'No hay eventos para los filtros seleccionados.'}
+                        </td>
+                      </tr>
+                    )}
                     {auditoriaPaginada.map((item) => {
                       const tipoInfo = infoTipoAuditoria(item.tipo)
                       return (
@@ -3871,46 +2966,42 @@ function App() {
         )}
 
         {/* VISTA: GESTIÓN DE USUARIOS (SUPER ADMIN - OLMAN) */}
-        {vista === 'usuarios' && esSuperAdmin && (
-          <GestionUsuarios
-            rolUsuarioActual={rolUsuario}
-            onNotificarExito={notificarExito}
-            onNotificarError={notificarError}
-            onRegistrarAuditoria={async (accion, desc) => {
-              await registrarEvento({
-                tipo: 'user',
-                accion,
-                descripcion: desc,
-                modulo: 'Usuarios',
-              })
-            }}
-          />
+        {vista === 'usuarios' && permisos.canManageUsers && (
+          <Suspense fallback={<CargandoVista />}>
+            <GestionUsuarios
+              rolUsuarioActual={rolUsuario}
+              usuarioActualId={usuarioActivo.id}
+              onNotificarExito={notificarExito}
+              onNotificarError={notificarError}
+              onRegistrarAuditoria={async (accion, desc, tipo = 'user') => {
+                await registrarEvento({ tipo, accion, descripcion: desc, modulo: 'Usuarios' })
+              }}
+            />
+          </Suspense>
         )}
 
         {/* VISTA: CENTRO DE SEGURIDAD */}
         {vista === 'seguridad' && (
-          <CentroSeguridad
-            perfil={
-              qPerfilUsuario.data ?? {
-                id: usuarioActivo.id,
-                email: usuarioEmail,
-                nombre: usuarioNombre,
-                cargo: usuarioCargo,
-                rol: rolUsuario,
-                biometria_activa: credencialesDispositivo.length > 0,
+          <Suspense fallback={<CargandoVista />}>
+            <CentroSeguridad
+              perfil={
+                qPerfilUsuario.data ?? {
+                  id: usuarioActivo.id,
+                  email: usuarioEmail,
+                  nombre: usuarioNombre,
+                  cargo: usuarioCargo,
+                  rol: rolUsuario,
+                }
               }
-            }
-            onNotificarExito={notificarExito}
-            onNotificarError={notificarError}
-            onRegistrarAuditoria={async (accion, desc) => {
-              await registrarEvento({
-                tipo: 'config',
-                accion,
-                descripcion: desc,
-                modulo: 'Seguridad',
-              })
-            }}
-          />
+              rol={rolUsuario}
+              sesion={sesion as Session}
+              onNotificarExito={notificarExito}
+              onNotificarError={notificarError}
+              onRegistrarAuditoria={async (accion, desc) => {
+                await registrarEvento({ tipo: 'auth', accion, descripcion: desc, modulo: 'Seguridad' })
+              }}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -3920,21 +3011,20 @@ function App() {
         onCambiarVista={(v) => setVista(v)}
         onAbrirMenu={() => setMenuAbierto(true)}
         esSupervisor={esSupervisor}
-        esSuperAdmin={esSuperAdmin}
+        puedeVerAuditoria={permisos.canViewAudit}
       />
 
       {/* Modal Prompt de Registro de Biometría tras primer login */}
       <PromptConfigurarBiometria
         abierto={mostrarPromptBiometria}
         onCerrar={() => setMostrarPromptBiometria(false)}
-        userId={usuarioActivo?.id || ''}
-        userEmail={usuarioEmail}
-        userName={usuarioNombre}
         onBiometriaConfigurada={() => {
-          void obtenerCredencialesUsuario(usuarioActivo?.id || '').then((creds) => {
-            setCredencialesDispositivo(creds)
+          void registrarEvento({
+            tipo: 'auth',
+            accion: 'BIOMETRIA_REGISTRADA',
+            descripcion: 'Se registró una passkey biométrica tras el inicio de sesión.',
+            modulo: 'Seguridad',
           })
-          void qPerfilUsuario.refetch()
         }}
         onNotificarExito={notificarExito}
         onNotificarError={notificarError}
@@ -3943,12 +3033,12 @@ function App() {
       {/* Modal Productor */}
       {modalProductorAbierto && (
         <div className="overlay-modal print-hidden" onClick={() => setModalProductorAbierto(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-productor" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3 className="font-bold text-base text-slate-800 dark:text-white">
+              <h3 id="titulo-modal-productor" className="font-bold text-base text-slate-800 dark:text-white">
                 {formProductor.id ? 'Editar Productor' : 'Nuevo Productor'}
               </h3>
-              <button className="ghost" onClick={() => setModalProductorAbierto(false)}>
+              <button className="ghost" onClick={() => setModalProductorAbierto(false)} aria-label="Cerrar">
                 <X size={16} />
               </button>
             </div>
@@ -4033,8 +3123,8 @@ function App() {
       {/* Modal Confirmar Eliminación */}
       {confirmacionEliminar && (
         <div className="overlay-modal print-hidden" onClick={() => setConfirmacionEliminar(null)}>
-          <div className="modal modal-confirmacion" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-bold text-base text-red-600">Confirmar Eliminación</h3>
+          <div className="modal modal-confirmacion" role="alertdialog" aria-modal="true" aria-labelledby="titulo-eliminar-productor" onClick={(e) => e.stopPropagation()}>
+            <h3 id="titulo-eliminar-productor" className="font-bold text-base text-red-600">Confirmar eliminación</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-2">
               ¿Estás seguro de eliminar al productor <strong>{confirmacionEliminar.nombre}</strong>?
             </p>
@@ -4091,7 +3181,7 @@ function App() {
 
       {/* Toasts */}
       {toast && (
-        <div className={`toast ${toast.kind === 'success' ? 'toast-ok' : 'toast-error'}`}>
+        <div className={`toast ${toast.kind === 'success' ? 'toast-ok' : 'toast-error'}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
           {toast.kind === 'success' ? '✓' : '✕'} {toast.text}
         </div>
       )}

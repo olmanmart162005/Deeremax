@@ -3,10 +3,8 @@ import type { FormPerfilUsuario, PerfilUsuario } from '../types'
 import { normalizarRol } from './permisos'
 
 export const formatearNombrePorDefecto = (email: string) => {
-  const base = email.split('@')[0].replace(/[._-]+/g, ' ').trim()
-  if (base.toLowerCase() === 'ervin2026' || base.toLowerCase() === 'ervin') return 'Ervin Martínez'
-  if (base.toLowerCase() === 'olman' || base.toLowerCase() === 'olman2026') return 'Olman'
-  if (base.toLowerCase() === 'juancarlos' || base.toLowerCase() === 'jcmunoz') return 'Juan Carlos Muñoz'
+  const base = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+/g, ' ').trim()
+  if (!base) return 'Usuario'
   return base
     .split(/\s+/)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
@@ -35,17 +33,10 @@ export const normalizarPerfil = (
 
   const cargo =
     (row?.cargo as string | undefined)?.trim() ||
-    (metadata?.cargo as string | undefined)?.trim() ||
-    (email.toLowerCase().includes('olman')
-      ? 'Director General'
-      : email.toLowerCase().includes('juancarlos')
-        ? 'Supervisor General'
-        : 'Operaciones')
+    null
 
-  const rol = normalizarRol(
-    (row?.rol as string | undefined) || (metadata?.rol as string | undefined),
-    email,
-  )
+  // El rol proviene solo de la base de datos; nunca de user_metadata (editable por el usuario).
+  const rol = normalizarRol(row?.rol as string | undefined)
 
   let foto_url =
     (row?.foto_url as string | undefined)?.trim() ||
@@ -76,13 +67,13 @@ export const normalizarPerfil = (
     nombre,
     telefono,
     cargo,
-    rol,
-    estado: (row?.estado as string | undefined) || 'activo',
+    rol: rol ?? 'Pendiente',
+    estado: (row?.estado as string | undefined) || (row ? 'activo' : 'sin_perfil'),
     foto_url,
     biometria_activa,
-    ultimo_acceso: (row?.ultimo_acceso as string | undefined) ?? new Date().toISOString(),
-    created_at: (row?.created_at as string | undefined) ?? new Date().toISOString(),
-    updated_at: (row?.updated_at as string | undefined) ?? new Date().toISOString(),
+    ultimo_acceso: (row?.ultimo_acceso as string | undefined) ?? null,
+    created_at: (row?.created_at as string | undefined) ?? undefined,
+    updated_at: (row?.updated_at as string | undefined) ?? undefined,
   }
 }
 
@@ -98,26 +89,16 @@ export const obtenerPerfilUsuario = async (
     return normalizarPerfil(userId, email, null, userMetadata)
   }
 
-  try {
-    const { data, error } = await supabase
-      .from('perfiles_usuario')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle()
+  const { data, error } = await supabase
+    .from('perfiles_usuario')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle()
 
-    if (error) {
-      const msg = error.message.toLowerCase()
-      if (!msg.includes('relation') && !msg.includes('does not exist')) {
-        console.warn('[PerfilUsuario] Consulta perfiles_usuario falló:', error.message)
-      }
-      return normalizarPerfil(userId, email, null, userMetadata)
-    }
+  // Un error de red NO debe interpretarse como "sin rol": se propaga para reintentar.
+  if (error) throw new Error(`No se pudo cargar el perfil: ${error.message}`)
 
-    return normalizarPerfil(userId, email, data as Record<string, unknown> | null, userMetadata)
-  } catch (err) {
-    console.warn('[PerfilUsuario] Excepción al consultar perfil:', err)
-    return normalizarPerfil(userId, email, null, userMetadata)
-  }
+  return normalizarPerfil(userId, email, data as Record<string, unknown> | null, userMetadata)
 }
 
 /**
@@ -130,8 +111,6 @@ export const guardarPerfilUsuario = async (
 ): Promise<{ perfil: PerfilUsuario; error?: string }> => {
   let errorMsg: string | undefined
 
-  const rolCalculado = normalizarRol(null, email)
-
   // 1. Actualizar metadata en Supabase Auth
   if (supabase) {
     try {
@@ -139,10 +118,7 @@ export const guardarPerfilUsuario = async (
         data: {
           full_name: datos.nombre,
           nombre: datos.nombre,
-          telefono: datos.telefono,
-          cargo: datos.cargo,
           avatar_url: datos.foto_url,
-          foto_url: datos.foto_url,
         },
       })
 
@@ -156,15 +132,14 @@ export const guardarPerfilUsuario = async (
 
     // 2. Intentar actualizar/insertar en tabla perfiles_usuario
     try {
+      // Sin campo `rol`: el usuario no puede modificar su propio rol (lo impide también el trigger en BD).
       const payload = {
         id: userId,
         email,
         nombre: datos.nombre,
         telefono: datos.telefono || null,
         cargo: datos.cargo || null,
-        rol: rolCalculado,
         foto_url: datos.foto_url || null,
-        updated_at: new Date().toISOString(),
       }
 
       const { error: dbError } = await supabase
@@ -174,7 +149,8 @@ export const guardarPerfilUsuario = async (
       if (dbError) {
         const msg = dbError.message.toLowerCase()
         if (!msg.includes('relation') && !msg.includes('does not exist')) {
-          console.warn('[PerfilUsuario] Error al hacer upsert en perfiles_usuario:', dbError.message)
+          console.warn('[PerfilUsuario] Error al guardar perfil:', dbError.message)
+          errorMsg = dbError.message
         }
       }
     } catch (err) {
@@ -182,16 +158,7 @@ export const guardarPerfilUsuario = async (
     }
   }
 
-  const perfilActualizado: PerfilUsuario = {
-    id: userId,
-    email,
-    nombre: datos.nombre,
-    telefono: datos.telefono || null,
-    cargo: datos.cargo || 'Operaciones',
-    rol: rolCalculado,
-    foto_url: datos.foto_url || null,
-    updated_at: new Date().toISOString(),
-  }
-
+  // Se relee desde la BD para reflejar exactamente lo almacenado (incluido el rol real).
+  const perfilActualizado = await obtenerPerfilUsuario(userId, email, null)
   return { perfil: perfilActualizado, error: errorMsg }
 }

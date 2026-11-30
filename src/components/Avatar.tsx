@@ -21,13 +21,12 @@ export interface AvatarProps {
 }
 
 const PALETAS_FONDO = [
-  'linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%)', // Deere Verde Oscuro
-  'linear-gradient(135deg, #15803d 0%, #16a34a 100%)', // Esmeralda
-  'linear-gradient(135deg, #b45309 0%, #d97706 100%)', // Ámbar / Dorado
-  'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)', // Azul Marino
-  'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)', // Verde Azulado
-  'linear-gradient(135deg, #374151 0%, #4b5563 100%)', // Gris Grafito
-  'linear-gradient(135deg, #4d7c0f 0%, #65a30d 100%)', // Oliva
+  // Solo tonos de la identidad corporativa (sin azules ni colores aleatorios)
+  'linear-gradient(135deg, #145c27 0%, #27852b 100%)',
+  'linear-gradient(135deg, #103d20 0%, #145c27 100%)',
+  'linear-gradient(135deg, #27852b 0%, #3a9a3e 100%)',
+  'linear-gradient(135deg, #8a7300 0%, #b89c12 100%)',
+  'linear-gradient(135deg, #3f4a43 0%, #55625a 100%)',
 ]
 
 const obtenerIniciales = (nombre?: string): string => {

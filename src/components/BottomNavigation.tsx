@@ -1,50 +1,49 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import {
-  Home,
-  Users,
-  FileText,
-  ClipboardList,
-  Menu,
-} from 'lucide-react'
+import { ClipboardList, FileText, Home, Menu, Plus, Users } from 'lucide-react'
+
+type VistaNav = 'inicio' | 'productores' | 'captura' | 'reportes' | 'auditoria'
 
 export interface BottomNavigationProps {
   vistaActual: string
-  onCambiarVista: (vista: any) => void
+  onCambiarVista: (vista: VistaNav) => void
   onAbrirMenu: () => void
   esSupervisor?: boolean
-  esSuperAdmin?: boolean
+  puedeVerAuditoria?: boolean
 }
 
+/** Navegación inferior móvil. Respeta el área segura inferior (env(safe-area-inset-bottom)). */
 export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   vistaActual,
   onCambiarVista,
   onAbrirMenu,
-  esSuperAdmin,
+  esSupervisor,
+  puedeVerAuditoria,
 }) => {
-  const navItems = [
+  const navItems: Array<{ id: VistaNav; label: string; icon: typeof Home }> = [
     { id: 'inicio', label: 'Inicio', icon: Home },
-    { id: 'productores', label: 'Operaciones', icon: Users },
+    { id: 'productores', label: 'Productores', icon: Users },
+    ...(!esSupervisor ? [{ id: 'captura' as const, label: 'Captura', icon: Plus }] : []),
     { id: 'reportes', label: 'Reportes', icon: FileText },
-    ...(esSuperAdmin ? [{ id: 'auditoria', label: 'Actividad', icon: ClipboardList }] : []),
+    ...(esSupervisor && puedeVerAuditoria ? [{ id: 'auditoria' as const, label: 'Actividad', icon: ClipboardList }] : []),
   ]
 
   return (
-    <nav className="bottom-navigation-bar print-hidden" aria-label="Navegación Móvil">
+    <nav className="bottom-navigation-bar print-hidden" aria-label="Navegación principal móvil">
       <div className="bottom-nav-container">
         {navItems.map((item) => {
           const Icon = item.icon
           const activo = vistaActual === item.id
-
           return (
             <button
               key={item.id}
               type="button"
               className={`bottom-nav-item ${activo ? 'activo' : ''}`}
+              aria-current={activo ? 'page' : undefined}
               onClick={() => onCambiarVista(item.id)}
             >
               <div className="bottom-nav-icon-wrapper">
-                <Icon size={20} />
+                <Icon size={20} aria-hidden="true" />
                 {activo && (
                   <motion.div
                     className="bottom-nav-indicator"
@@ -57,14 +56,9 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             </button>
           )
         })}
-
-        <button
-          type="button"
-          className="bottom-nav-item bottom-nav-menu-btn"
-          onClick={onAbrirMenu}
-        >
+        <button type="button" className="bottom-nav-item" onClick={onAbrirMenu} aria-label="Abrir menú completo">
           <div className="bottom-nav-icon-wrapper">
-            <Menu size={20} />
+            <Menu size={20} aria-hidden="true" />
           </div>
           <span className="bottom-nav-label">Más</span>
         </button>

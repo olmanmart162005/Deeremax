@@ -1,14 +1,11 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Fingerprint, ShieldCheck, X, Loader2, Smartphone } from 'lucide-react'
-import { registrarCredencialWebAuthn, detectarNombreDispositivo } from '../services/webauthn'
+import { registrarPasskey, detectarNombreDispositivo } from '../services/passkeys'
 
 export interface PromptConfigurarBiometriaProps {
   abierto: boolean
   onCerrar: () => void
-  userId: string
-  userEmail: string
-  userName: string
   onBiometriaConfigurada: () => void
   onNotificarExito: (msg: string) => void
   onNotificarError: (msg: string) => void
@@ -17,9 +14,6 @@ export interface PromptConfigurarBiometriaProps {
 export const PromptConfigurarBiometria: React.FC<PromptConfigurarBiometriaProps> = ({
   abierto,
   onCerrar,
-  userId,
-  userEmail,
-  userName,
   onBiometriaConfigurada,
   onNotificarExito,
   onNotificarError,
@@ -32,12 +26,7 @@ export const PromptConfigurarBiometria: React.FC<PromptConfigurarBiometriaProps>
   const handleConfigurar = async () => {
     setProcesando(true)
 
-    const resultado = await registrarCredencialWebAuthn({
-      userId,
-      userEmail,
-      userName,
-      deviceName: nombreDispositivo,
-    })
+    const resultado = await registrarPasskey()
 
     setProcesando(false)
 
@@ -54,9 +43,12 @@ export const PromptConfigurarBiometria: React.FC<PromptConfigurarBiometriaProps>
 
   return (
     <AnimatePresence>
-      <div className="overlay-modal print-hidden" onClick={onCerrar}>
+      <div className="overlay-modal print-hidden" onClick={onCerrar} role="presentation">
         <motion.div
           className="modal modal-biometria-prompt"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Configurar biometría"
           onClick={(e) => e.stopPropagation()}
           initial={{ opacity: 0, scale: 0.94, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -85,9 +77,9 @@ export const PromptConfigurarBiometria: React.FC<PromptConfigurarBiometriaProps>
           </div>
 
           <div className="modal-biometria-body">
-            <h3 className="modal-biometria-title">Protegé tu acceso</h3>
+            <h3 className="modal-biometria-title">Ingresa más rápido y seguro</h3>
             <p className="modal-biometria-desc">
-              Podés desbloquear la aplicación más rápidamente usando la autenticación biométrica de tu dispositivo.
+              Puedes iniciar sesión con la huella, el rostro o el PIN de este dispositivo. La verificación la valida el servidor de DeereMax.
             </p>
 
             <div className="biometria-features-card">
@@ -95,7 +87,7 @@ export const PromptConfigurarBiometria: React.FC<PromptConfigurarBiometriaProps>
                 <ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                 <div>
                   <strong>Huella digital / Face ID / Windows Hello</strong>
-                  <span>Acceso instantáneo con la biometría real de tu sistema operativo.</span>
+                  <span>Usa el sensor de tu teléfono o computadora mediante passkeys (FIDO2).</span>
                 </div>
               </div>
               <div className="biometria-feature-item">

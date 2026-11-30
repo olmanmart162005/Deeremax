@@ -55,7 +55,7 @@ export const CentroNotificaciones: React.FC<CentroNotificacionesProps> = ({
 
   const handleMarcarLeida = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    await marcarNotificacionLeida(id, userId)
+    await marcarNotificacionLeida(id)
     setNotificaciones((prev) =>
       prev.map((n) => (n.id === id ? { ...n, leida: true } : n)),
     )
@@ -75,7 +75,7 @@ export const CentroNotificaciones: React.FC<CentroNotificacionesProps> = ({
       case 'warning':
         return <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400" />
       default:
-        return <Info size={16} className="text-blue-600 dark:text-blue-400" />
+        return <Info size={16} className="text-slate-500" />
     }
   }
 
