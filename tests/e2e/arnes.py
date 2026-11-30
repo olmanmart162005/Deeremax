@@ -17,7 +17,7 @@ import time
 from datetime import date, timedelta
 from urllib.parse import urlparse, parse_qs
 
-BASE_URL = 'http://127.0.0.1:5173'
+BASE_URL = 'http://localhost:5173'
 HOY = date(2026, 11, 29)
 
 USUARIOS = {

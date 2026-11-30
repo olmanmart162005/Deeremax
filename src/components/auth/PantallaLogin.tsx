@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Eye, EyeOff, Fingerprint, LockKeyhole, LogIn, Mail, Send, Sparkles } from 'lucide-react'
 import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar, supabase } from '../../lib/supabase'
-import { iniciarSesionConPasskey, passkeysDisponibles } from '../../services/passkeys'
+import { diagnosticarBiometria, esWebAuthnSoportado, iniciarSesionConPasskey, MENSAJES_BIOMETRIA, type EstadoBiometria } from '../../services/passkeys'
 import { Logo } from '../Logo'
 import { ThemeToggle } from '../ThemeToggle'
 
@@ -28,14 +28,14 @@ export function PantallaLogin({ navidad, mensajeInicial }: Props) {
   const [procesando, setProcesando] = useState(false)
   const [mostrarContrasena, setMostrarContrasena] = useState(false)
   const [recordarme, setRecordarme] = useState(obtenerPreferenciaRecordar)
-  const [biometriaDisponible, setBiometriaDisponible] = useState(false)
+  const [estadoBiometria, setEstadoBiometria] = useState<EstadoBiometria | null>(null)
   const [intentosFallidos, setIntentosFallidos] = useState(0)
   const [bloqueadoHasta, setBloqueadoHasta] = useState(0)
   const [ahora, setAhora] = useState(() => Date.now())
 
   useEffect(() => {
     let vivo = true
-    void passkeysDisponibles().then((ok) => vivo && setBiometriaDisponible(ok))
+    void diagnosticarBiometria().then((estado) => vivo && setEstadoBiometria(estado))
     return () => {
       vivo = false
     }
@@ -105,6 +105,10 @@ export function PantallaLogin({ navidad, mensajeInicial }: Props) {
 
   const onBiometria = async () => {
     setError('')
+    if (estadoBiometria && estadoBiometria !== 'disponible') {
+      setError(MENSAJES_BIOMETRIA[estadoBiometria])
+      return
+    }
     setProcesando(true)
     guardarPreferenciaRecordar(recordarme)
     const res = await iniciarSesionConPasskey()
@@ -197,7 +201,7 @@ export function PantallaLogin({ navidad, mensajeInicial }: Props) {
               <LogIn size={18} aria-hidden="true" /> {procesando ? 'Verificando…' : 'Iniciar sesión'}
             </button>
 
-            {biometriaDisponible && (
+            {esWebAuthnSoportado() && estadoBiometria !== 'sin-soporte' && (
               <button type="button" className="ghost login-biometria" onClick={onBiometria} disabled={procesando}>
                 <Fingerprint size={18} aria-hidden="true" /> Ingresar con huella o Face ID
               </button>

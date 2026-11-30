@@ -24,11 +24,28 @@ export const tieneAutenticadorPlataforma = async (): Promise<boolean> => {
   }
 }
 
-export const passkeysDisponibles = async (): Promise<boolean> => {
-  if (!esWebAuthnSoportado() || !supabase) return false
+/** WebAuthn no admite direcciones IP como dominio (Relying Party): se requiere un nombre de dominio o localhost. */
+export const dominioCompatible = (): boolean =>
+  typeof window !== 'undefined' && !/^\d{1,3}(\.\d{1,3}){3}$|^\[?[0-9a-f]*:[0-9a-f:]*\]?$/i.test(window.location.hostname)
+
+export type EstadoBiometria = 'disponible' | 'sin-soporte' | 'servidor-desactivado' | 'dominio-ip'
+
+/** Diagnóstico de por qué la biometría está o no disponible, para mostrarlo al usuario. */
+export const diagnosticarBiometria = async (): Promise<EstadoBiometria> => {
+  if (!esWebAuthnSoportado() || !supabase) return 'sin-soporte'
+  if (!dominioCompatible()) return 'dominio-ip'
   const config = await obtenerConfiguracionAuth()
-  return config.passkeysHabilitados
+  return config.passkeysHabilitados ? 'disponible' : 'servidor-desactivado'
 }
+
+export const MENSAJES_BIOMETRIA: Record<Exclude<EstadoBiometria, 'disponible'>, string> = {
+  'sin-soporte': 'Este navegador o dispositivo no admite huella / Face ID (WebAuthn).',
+  'servidor-desactivado':
+    'La huella está pendiente de activación: el administrador debe habilitar Passkeys en Supabase (Authentication → Passkeys).',
+  'dominio-ip': 'La huella no funciona al abrir la app con una dirección IP. Ábrela con localhost o con el dominio oficial.',
+}
+
+export const passkeysDisponibles = async (): Promise<boolean> => (await diagnosticarBiometria()) === 'disponible'
 
 export const detectarNombreDispositivo = (): string => {
   const ua = navigator.userAgent || ''
@@ -62,14 +79,19 @@ const traducirError = (mensaje: string | undefined): string => {
     return 'La biometría no está habilitada en el servidor. El administrador debe activar Passkeys en Supabase.'
   }
   if (m.includes('invalidstate') || m.includes('already')) return 'Este dispositivo ya está registrado.'
+  if (m.includes('securityerror') || m.includes('rp id') || m.includes('relying party') || m.includes('origin')) {
+    return 'El dominio de la app no coincide con el configurado para Passkeys en Supabase (Relying Party ID / orígenes permitidos).'
+  }
+  if (m.includes('no passkey') || m.includes('not found') || m.includes('credential')) {
+    return 'No hay huella registrada para esta cuenta en este dispositivo. Entra con tu contraseña y regístrala en Centro de Seguridad.'
+  }
   return mensaje || 'No se pudo completar la verificación biométrica.'
 }
 
 /** Inicia sesión con biometría. Crea una sesión real de Supabase solo si el servidor valida la firma. */
 export const iniciarSesionConPasskey = async (): Promise<{ exitoso: boolean; error?: string }> => {
-  if (!(await passkeysDisponibles())) {
-    return { exitoso: false, error: 'La biometría no está disponible en este dispositivo o no fue habilitada por el administrador.' }
-  }
+  const estado = await diagnosticarBiometria()
+  if (estado !== 'disponible') return { exitoso: false, error: MENSAJES_BIOMETRIA[estado] }
   try {
     const { data, error } = await supabase.auth.signInWithPasskey()
     if (error || !data?.session) return { exitoso: false, error: traducirError(error?.message) }
@@ -81,9 +103,8 @@ export const iniciarSesionConPasskey = async (): Promise<{ exitoso: boolean; err
 
 /** Registra la biometría del dispositivo actual para el usuario autenticado. */
 export const registrarPasskey = async (): Promise<{ exitoso: boolean; error?: string }> => {
-  if (!(await passkeysDisponibles())) {
-    return { exitoso: false, error: 'La biometría no está habilitada en el servidor o el dispositivo no la soporta.' }
-  }
+  const estado = await diagnosticarBiometria()
+  if (estado !== 'disponible') return { exitoso: false, error: MENSAJES_BIOMETRIA[estado] }
   try {
     const { data, error } = await supabase.auth.registerPasskey()
     if (error || !data) return { exitoso: false, error: traducirError(error?.message) }

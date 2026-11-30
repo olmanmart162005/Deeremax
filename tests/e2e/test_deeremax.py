@@ -110,6 +110,18 @@ def _(browser):
     page.context.close()
 
 
+@prueba('Huella · con Passkeys apagado en el servidor, el botón explica la causa')
+def _(browser):
+    page, sim = abrir(browser, None)
+    esperar_app(page)
+    boton = page.get_by_role('button', name='Ingresar con huella o Face ID')
+    expect(boton).to_be_visible()
+    boton.click()
+    expect(page.get_by_text('pendiente de activación', exact=False)).to_be_visible()
+    assert page.locator('.dm-dashboard').count() == 0
+    page.context.close()
+
+
 # ---------------------------- Roles ----------------------------
 @prueba('Roles · Super Admin ve administración completa')
 def _(browser):

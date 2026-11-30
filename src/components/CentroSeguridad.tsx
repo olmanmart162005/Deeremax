@@ -18,7 +18,7 @@ import {
   UserCheck,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { listarPasskeys, passkeysDisponibles, registrarPasskey, revocarPasskey, esWebAuthnSoportado } from '../services/passkeys'
+import { diagnosticarBiometria, listarPasskeys, MENSAJES_BIOMETRIA, registrarPasskey, revocarPasskey, esWebAuthnSoportado, type EstadoBiometria } from '../services/passkeys'
 import { normalizarEventoAuditoria, type EventoAuditoria } from '../services/auditoria'
 import type { PasskeyRegistrada, PerfilUsuario, RolUsuario } from '../types'
 
@@ -53,6 +53,7 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
 }) => {
   const [passkeys, setPasskeys] = useState<PasskeyRegistrada[]>([])
   const [biometriaServidor, setBiometriaServidor] = useState<boolean | null>(null)
+  const [estadoBio, setEstadoBio] = useState<EstadoBiometria | null>(null)
   const [cargandoPasskeys, setCargandoPasskeys] = useState(true)
   const [registrando, setRegistrando] = useState(false)
   const [revocandoId, setRevocandoId] = useState<string | null>(null)
@@ -73,7 +74,9 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
 
   const cargarPasskeys = useCallback(async () => {
     setCargandoPasskeys(true)
-    const disponible = await passkeysDisponibles()
+    const estado = await diagnosticarBiometria()
+    const disponible = estado === 'disponible'
+    setEstadoBio(estado)
     setBiometriaServidor(disponible)
     if (disponible) {
       const res = await listarPasskeys()
@@ -274,10 +277,10 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
           ) : biometriaServidor === false ? (
             <div className="estado-vacio">
               <Fingerprint size={36} aria-hidden="true" />
-              <p className="font-semibold text-sm">La biometría aún no está habilitada en el servidor.</p>
+              <p className="font-semibold text-sm">La huella todavía no está disponible.</p>
               <p className="text-xs text-slate-500 max-w-md">
-                El administrador debe activar <strong>Passkeys</strong> en Supabase → Authentication. Mientras tanto,
-                el acceso se realiza solo con correo y contraseña.
+                {estadoBio && estadoBio !== 'disponible' ? MENSAJES_BIOMETRIA[estadoBio] : ''} Mientras tanto, el acceso se
+                realiza con correo y contraseña.
               </p>
             </div>
           ) : passkeys.length === 0 ? (

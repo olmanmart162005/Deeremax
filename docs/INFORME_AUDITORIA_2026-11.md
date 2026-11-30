@@ -78,3 +78,11 @@ Capa temporal (`src/lib/temporada.ts`, `src/styles/navidad.css`): activa del **2
 3. `supabase functions deploy admin-usuarios` y `supabase secrets set ALLOWED_ORIGINS=...`.
 4. Ejecutar `npm run verificar:seguridad`: debe quedar sin fallas.
 5. Probar manualmente con las cuentas reales de Olman, Ervin y Juan Carlos; luego revisar la rama y desplegar.
+
+## 9. Activar la huella / Face ID (Passkeys)
+La huella usa Passkeys de Supabase Auth. Estado actual del proyecto: `passkeys_enabled: false`, por eso no funciona.
+1. Supabase Dashboard → **Authentication → Passkeys** → activar.
+2. **Relying Party ID**: el dominio de producción sin `https://`, sin puerto ni ruta (ej. `deeremax.netlify.app`). Cambiarlo después invalida las huellas registradas.
+3. **Orígenes permitidos**: `https://<dominio de producción>` y, para pruebas locales, `http://localhost:5173` (las direcciones IP como `127.0.0.1` no funcionan con WebAuthn).
+4. Si el plan gratuito no aplica el cambio, modificar y guardar otro ajuste de Auth y volver a guardar (reporte conocido de la comunidad).
+5. Cada usuario entra una vez con contraseña y registra su dispositivo en **Centro de Seguridad → Vincular este dispositivo**. Las huellas del sistema anterior no son válidas (no se verificaban en servidor).
