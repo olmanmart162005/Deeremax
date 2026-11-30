@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { addDays, format, getWeek, getWeekYear, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, FileType2, ImageDown, Loader2, Users } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, FileType2, ImageDown, Loader2, Share2, Users, X } from 'lucide-react'
 import type { Productor, Reporte } from '../../types'
 import { computeDailyTotals, getWeekRange } from '../../utils/report'
 import { ReporteEmpaque } from '../ReporteEmpaque'
@@ -65,6 +65,43 @@ export type VistaReportesProps = {
 const ETIQUETA: Record<FormatoExportacion, string> = { pdf: 'PDF', xlsx: 'Excel', png: 'PNG', csv: 'CSV' }
 const llaveSemana = (semana: number, anio: number) => `${anio}-${String(semana).padStart(2, '0')}`
 const n = (v: number) => v.toLocaleString('en-US')
+const slug = (t: string) =>
+  t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 50) || 'reporte'
+
+/* -------- Vista previa cuando el navegador pide un toque extra para compartir -------- */
+function ImagenLista({ archivo, onCerrar, onResultado }: { archivo: File; onCerrar: () => void; onResultado: (m: string) => void }) {
+  const [url] = useState(() => URL.createObjectURL(archivo))
+  useEffect(() => () => URL.revokeObjectURL(url), [url])
+  const compartir = async () => {
+    const { compartirODescargar } = await import('../../services/exportPng')
+    const r = await compartirODescargar(archivo, 'DeereMax · Reporte')
+    if (r === 'compartido' || r === 'descargado') {
+      onResultado(r === 'compartido' ? 'Imagen compartida.' : 'Imagen descargada.')
+      onCerrar()
+    }
+  }
+  const descargar = async () => {
+    const { descargarArchivo } = await import('../../services/exportPng')
+    descargarArchivo(archivo)
+    onResultado('Imagen descargada.')
+    onCerrar()
+  }
+  return (
+    <div className="overlay-modal print-hidden" onClick={onCerrar}>
+      <div className="modal dm-imagen-lista" role="dialog" aria-modal="true" aria-labelledby="titulo-imagen-lista" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3 id="titulo-imagen-lista" className="font-bold text-base">Imagen lista</h3>
+          <button className="ghost" onClick={onCerrar} aria-label="Cerrar"><X size={16} /></button>
+        </div>
+        <img src={url} alt="Vista previa del reporte" className="dm-imagen-lista-preview" />
+        <div className="acciones-linea mt-3">
+          <button type="button" onClick={() => void compartir()}><Share2 size={16} /> Compartir</button>
+          <button type="button" className="ghost" onClick={() => void descargar()}><Download size={16} /> Descargar</button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /* -------- Navegación de semanas (operativa jueves–miércoles) -------- */
 function NavegadorSemana({ fecha, onFecha, id }: { fecha: string; onFecha: (f: string) => void; id: string }) {
@@ -218,13 +255,36 @@ const exportarGeneral = async (formato: FormatoExportacion, filas: FilaGeneralSe
 export function VistaReportes(p: VistaReportesProps) {
   const [pestana, setPestana] = useState<Pestana>('productor')
   const [ocupado, setOcupado] = useState<FormatoExportacion | null>(null)
+  const [imagenPendiente, setImagenPendiente] = useState<File | null>(null)
 
   const hayDatos = pestana === 'productor' ? Boolean(p.reporteProductor) : p.filasGeneral.length > 0
   const cargando = pestana === 'productor' ? p.cargandoProductor : p.cargandoGeneral
 
+  /** PNG estilo comprobante bancario: genera, comparte (o descarga en PC). */
+  const exportarComprobante = async () => {
+    const { generarArchivoPng, compartirODescargar } = await import('../../services/exportPng')
+    const esProductor = pestana === 'productor'
+    const el = document.getElementById(esProductor ? 'reporte-empaque-productor' : 'zona-reporte-general')
+    if (!el) throw new Error('El reporte no está visible en pantalla.')
+    const referencia = esProductor
+      ? `${slug(p.productor?.nombre ?? 'productor')}-semana-${p.reporteProductor?.semana}-${p.reporteProductor?.anio}`
+      : `reporte-general-semana-${p.metaGeneral.semana}-${p.metaGeneral.anio}`
+    const archivo = await generarArchivoPng(el, `comprobante-${referencia}.png`, { format: esProductor ? 'a4-landscape' : 'natural' })
+    const resultado = await compartirODescargar(archivo, esProductor ? `Reporte de empaque · ${p.productor?.nombre ?? ''}` : 'Reporte general semanal')
+    if (resultado === 'requiere-toque') setImagenPendiente(archivo)
+    else if (resultado === 'compartido') p.onExito('Imagen lista para compartir.')
+    else if (resultado === 'descargado') p.onExito('Imagen descargada.')
+    return archivo.name
+  }
+
   const exportar = async (formato: FormatoExportacion) => {
     setOcupado(formato)
     try {
+      if (formato === 'png') {
+        const nombre = await exportarComprobante()
+        p.onExportado('png', pestana, nombre)
+        return
+      }
       const archivo =
         pestana === 'productor'
           ? await exportarProductor(formato, p.reporteProductor as Reporte, p.productor)
@@ -248,7 +308,7 @@ export function VistaReportes(p: VistaReportesProps) {
       aria-busy={ocupado === formato}
     >
       {ocupado === formato ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : icono}
-      <span>{texto}</span>
+      <span>{ocupado === formato ? 'Generando...' : texto}</span>
     </button>
   )
 
@@ -313,6 +373,8 @@ export function VistaReportes(p: VistaReportesProps) {
         {boton('png', <ImageDown size={17} aria-hidden="true" />, 'PNG')}
         {boton('csv', <FileType2 size={17} aria-hidden="true" />, 'CSV')}
       </div>
+
+      {imagenPendiente && <ImagenLista archivo={imagenPendiente} onCerrar={() => setImagenPendiente(null)} onResultado={p.onExito} />}
     </section>
   )
 }

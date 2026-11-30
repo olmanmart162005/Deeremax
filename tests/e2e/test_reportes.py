@@ -86,6 +86,8 @@ def capturar(page, nombre):
 # ----------------------------------------------------------------------------------
 def t_escritorio_y_formatos(browser):
     page, sim = arnes.abrir(browser, 'Super Admin', 1366, 900)
+    page.add_init_script('navigator.canShare = undefined')
+    page.reload()
     ir_a_reportes(page)
     nombre = page.locator('.dm-reporte-productor select option:checked').inner_text()
     rep, cajas = esperado_productor(nombre)
@@ -117,10 +119,11 @@ def t_escritorio_y_formatos(browser):
     assert filas[0][:4] == ['Productor', 'Semana inicio', 'Semana fin', 'Fecha'] and filas[0][-1] == 'Estado', filas[0]
     assert len(filas) == len(rep['detalle_reporte']) + 1
 
-    # PNG original (captura de la hoja)
+    # PNG estilo comprobante: en PC (sin compartir) se descarga automáticamente
     archivo, datos = descargar(page, 'PNG')
     img = Image.open(io.BytesIO(datos))
-    assert archivo == 'reporte-productor-2026-48.png' and img.format == 'PNG' and img.width > 1000, (archivo, img.size)
+    assert archivo == 'comprobante-prueba-alfa-semana-48-2026.png' and img.format == 'PNG' and img.width > 3000, (archivo, img.size)
+    assert img.convert('RGB').getpixel((5, 5)) == (255, 255, 255), 'fondo no blanco'
     if CAPTURAS:
         img.save(os.path.join(CAPTURAS, 'export-imagen.png'))
 
@@ -182,6 +185,76 @@ def t_movil(browser, ancho, alto, tema):
     page.context.close()
 
 
+def _pixel_fondo_blanco(datos):
+    img = Image.open(io.BytesIO(datos)).convert('RGB')
+    return img.getpixel((5, 5)) == (255, 255, 255) and img.getpixel((img.width // 2, img.height - 5)) == (255, 255, 255)
+
+
+def t_comprobante_compartir(browser):
+    """Celular: genera la imagen y abre la hoja nativa de compartir con el archivo PNG."""
+    page, _ = arnes.abrir(browser, 'Operador', 390, 844, tema='dark', movil=True)
+    page.add_init_script("""
+        navigator.canShare = () => true;
+        navigator.share = async (d) => {
+          const f = d.files[0];
+          const b = new Uint8Array(await f.arrayBuffer());
+          window.__compartido = { nombre: f.name, tipo: f.type, bytes: Array.from(b) };
+        };
+    """)
+    page.reload()
+    ir_a_reportes(page, movil=True)
+    boton = page.locator('.dm-exportar-btn', has_text='PNG')
+    boton.click()
+    expect(page.locator('.dm-exportar-btn', has_text='Generando...')).to_be_visible()
+    expect(page.locator('.dm-exportar-btn').first).to_be_disabled()
+    page.wait_for_function('window.__compartido !== undefined', timeout=20000)
+    c = page.evaluate('window.__compartido')
+    assert c['nombre'] == 'comprobante-prueba-alfa-semana-48-2026.png' and c['tipo'] == 'image/png', c['nombre']
+    datos = bytes(c['bytes'])
+    assert _pixel_fondo_blanco(datos), 'la imagen compartida en modo oscuro no es blanca'
+    img = Image.open(io.BytesIO(datos))
+    if CAPTURAS:
+        img.save(os.path.join(CAPTURAS, 'comprobante-compartido-oscuro-movil.png'))
+    expect(page.locator('.dm-exportar-btn', has_text='PNG')).to_be_enabled()
+    page.context.close()
+
+
+def t_comprobante_segundo_toque(browser):
+    """Si el navegador exige un toque nuevo para compartir, se muestra la imagen lista con Compartir/Descargar."""
+    page, _ = arnes.abrir(browser, 'Operador', 390, 844, movil=True)
+    page.add_init_script("""
+        navigator.canShare = () => true;
+        let primera = true;
+        navigator.share = async () => {
+          if (primera) { primera = false; throw new DOMException('gesto vencido', 'NotAllowedError'); }
+          window.__compartidoSegundo = true;
+        };
+    """)
+    page.reload()
+    ir_a_reportes(page, movil=True)
+    page.locator('.dm-exportar-btn', has_text='PNG').click()
+    expect(page.get_by_role('dialog', name='Imagen lista')).to_be_visible(timeout=20000)
+    expect(page.locator('.dm-imagen-lista-preview')).to_be_visible()
+    page.get_by_role('button', name='Compartir').click()
+    page.wait_for_function('window.__compartidoSegundo === true', timeout=10000)
+    expect(page.get_by_role('dialog', name='Imagen lista')).to_have_count(0)
+    page.context.close()
+
+
+def t_pdf_oscuro_blanco(browser):
+    """El PDF también sale blanco aunque la app esté en modo oscuro."""
+    page, _ = arnes.abrir(browser, 'Super Admin', 390, 844, tema='dark', movil=True)
+    ir_a_reportes(page, movil=True)
+    archivo, datos = descargar(page, 'PDF')
+    assert datos[:4] == b'%PDF'
+    imagenes = [im for pg in PdfReader(io.BytesIO(datos)).pages for im in pg.images]
+    assert imagenes, 'PDF sin imagen del reporte'
+    img = Image.open(io.BytesIO(imagenes[0].data)).convert('RGB')
+    assert img.getpixel((5, 5)) == (255, 255, 255), 'PDF con fondo oscuro'
+    page.context.close()
+
+
+
 if __name__ == '__main__':
     srv = servir()
     try:
@@ -193,6 +266,9 @@ if __name__ == '__main__':
             for w, h in [(360, 800), (390, 844), (412, 915), (430, 932)]:
                 caso(f'Reportes · móvil {w}x{h} claro: cuadro original + barra fija sin tapar nada', lambda br, w=w, h=h: t_movil(br, w, h, 'light'), b)
             caso('Reportes · móvil 390x844 oscuro', lambda br: t_movil(br, 390, 844, 'dark'), b)
+            caso('PNG comprobante · celular en modo oscuro: abre Compartir con PNG blanco', t_comprobante_compartir, b)
+            caso('PNG comprobante · si el navegador pide otro toque: vista previa + Compartir', t_comprobante_segundo_toque, b)
+            caso('PDF · en modo oscuro sale con fondo blanco', t_pdf_oscuro_blanco, b)
             b.close()
     finally:
         srv.shutdown()

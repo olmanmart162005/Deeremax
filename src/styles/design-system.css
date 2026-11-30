@@ -973,3 +973,7 @@ html:not(.dark) .reporte-general-ejecutivo {
   --suave: #f8fafc;
 }
 html:not(.dark) .hoja-reporte tfoot th { color: #0f172a; }
+
+/* Vista previa de la imagen lista para compartir */
+.dm-imagen-lista { width: min(100%, 560px); }
+.dm-imagen-lista-preview { display: block; width: 100%; height: auto; max-height: 55dvh; object-fit: contain; border: 1px solid var(--border-subtle); border-radius: 10px; background: #fff; }
