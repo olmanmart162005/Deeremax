@@ -2426,13 +2426,13 @@ function App() {
             generalDisponible={rpcReporteGeneralDisponible}
             onExito={notificarExito}
             onError={notificarError}
-            onExportado={(formato, doc) => {
+            onExportado={(formato, tipo, archivo) => {
               void registrarEvento({
                 tipo: 'export',
-                accion: formato === 'compartir' ? 'REPORTE_COMPARTIDO' : `EXPORT_${formato.toUpperCase()}`,
-                descripcion: `${formato === 'compartir' ? 'Se compartió' : `Se exportó en ${formato.toUpperCase()}`} el ${doc.titulo.toLowerCase()} (${doc.encabezado.map((e) => e.valor).join(' · ')}).`,
+                accion: `EXPORT_${formato.toUpperCase()}_${tipo === 'productor' ? 'REPORTE_PRODUCTOR' : 'REPORTE_GENERAL'}`,
+                descripcion: `Se exportó ${tipo === 'productor' ? `el reporte de ${productorActivo?.nombre ?? 'N/A'}` : 'el reporte general semanal'} en ${formato.toUpperCase()} (${archivo}).`,
                 modulo: 'Reportes',
-                metadata: { archivo: doc.nombreArchivo, formato, filas: doc.filas.length },
+                metadata: { archivo, formato },
               })
             }}
           />

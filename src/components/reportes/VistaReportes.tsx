@@ -1,14 +1,46 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { addDays, format, getWeek, getWeekYear, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, FileType2, ImageDown, Loader2, Share2, Users } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, FileType2, ImageDown, Loader2, Users } from 'lucide-react'
 import type { Productor, Reporte } from '../../types'
-import { getWeekRange } from '../../utils/report'
-import { armarReporteGeneral, armarReporteProductor, formatearCelda, type FilaGeneral, type ReporteDocumento } from '../../lib/reportes/modelo'
-import type { FormatoReporte } from '../../lib/reportes/exportar'
-import { EstadoVacio, MiniStat, Segmentado, SkeletonFilas } from '../ui/primitivos'
+import { computeDailyTotals, getWeekRange } from '../../utils/report'
+import { ReporteEmpaque } from '../ReporteEmpaque'
+import { Logo } from '../Logo'
+import { EstadoVacio, Segmentado, SkeletonFilas } from '../ui/primitivos'
 
+/**
+ * Reportes ejecutivos.
+ * La PANTALLA tiene el diseño nuevo (pestañas, semanas, barra de botones), pero el CUADRO
+ * del reporte y los ARCHIVOS exportados son exactamente los originales de DeereMax:
+ *  - Productor: hoja "Reporte de empaque" (PDF / imagen capturados de la hoja; Excel original).
+ *  - General: cuadro "Reporte general semanal de productores".
+ */
 type Pestana = 'productor' | 'general'
+export type FormatoExportacion = 'pdf' | 'xlsx' | 'png' | 'csv'
+
+export type FilaGeneralSemanal = {
+  productorId: string
+  productor: string
+  totalCestasAmericanasEnviadas: number
+  totalCestasHinduEnviadas: number
+  totalAmericanasEmpacadas: number
+  totalHinduEmpacadas: number
+  totalCestasEnviadas: number
+  totalCajasEmpacadas: number
+}
+
+export type MetaGeneral = {
+  semana: number
+  anio: number
+  periodoTexto: string
+  fechaGeneracion: string
+  totalCestasAmericanasEnviadas: number
+  totalCestasHinduEnviadas: number
+  totalAmericanasEmpacadas: number
+  totalHinduEmpacadas: number
+  totalCestasEnviadas: number
+  totalCajasEmpacadas: number
+}
 
 export type VistaReportesProps = {
   productores: Productor[]
@@ -21,16 +53,18 @@ export type VistaReportesProps = {
   cargandoProductor: boolean
   fechaGeneral: string
   onFechaGeneral: (f: string) => void
-  filasGeneral: FilaGeneral[]
-  metaGeneral: { semana: number; anio: number; fechaInicio: string; fechaFin: string }
+  filasGeneral: FilaGeneralSemanal[]
+  metaGeneral: MetaGeneral
   cargandoGeneral: boolean
   generalDisponible: boolean
-  onExportado: (formato: FormatoReporte | 'compartir', doc: ReporteDocumento) => void
+  onExportado: (formato: FormatoExportacion, tipo: 'productor' | 'general', archivo: string) => void
   onError: (mensaje: string) => void
   onExito: (mensaje: string) => void
 }
 
-const ETIQUETA: Record<FormatoReporte, string> = { pdf: 'PDF', xlsx: 'Excel', png: 'Imagen', csv: 'CSV' }
+const ETIQUETA: Record<FormatoExportacion, string> = { pdf: 'PDF', xlsx: 'Excel', png: 'PNG', csv: 'CSV' }
+const llaveSemana = (semana: number, anio: number) => `${anio}-${String(semana).padStart(2, '0')}`
+const n = (v: number) => v.toLocaleString('en-US')
 
 /* -------- Navegación de semanas (operativa jueves–miércoles) -------- */
 function NavegadorSemana({ fecha, onFecha, id }: { fecha: string; onFecha: (f: string) => void; id: string }) {
@@ -57,203 +91,173 @@ function NavegadorSemana({ fecha, onFecha, id }: { fecha: string; onFecha: (f: s
   )
 }
 
-/* -------- Ficha móvil: columnas agrupadas en una línea por categoría -------- */
-function Ficha({ doc, valores, total = false }: { doc: ReporteDocumento; valores: Array<string | number>; total?: boolean }) {
-  const idxDestacada = doc.columnas.findIndex((c) => c.destacar)
-  const filas: Array<{ titulo: string; partes: Array<{ sub?: string; valor: string }> }> = []
-  doc.columnas.forEach((c, i) => {
-    if (i === 0 || i === idxDestacada) return
-    const valor = formatearCelda(valores[i], c.tipo)
-    const ultima = filas[filas.length - 1]
-    if (c.grupo && ultima && ultima.titulo === c.grupo) ultima.partes.push({ sub: c.titulo, valor })
-    else filas.push({ titulo: c.grupo ?? c.titulo, partes: [{ sub: c.grupo ? c.titulo : undefined, valor }] })
-  })
+/* -------- Cuadro original del reporte general semanal -------- */
+function CuadroGeneral({ filas, meta }: { filas: FilaGeneralSemanal[]; meta: MetaGeneral }) {
   return (
-    <article className={`dm-ficha ${total ? 'dm-ficha-total' : ''}`}>
-      <header>
-        <h3>{total ? 'Total de la semana' : formatearCelda(valores[0], doc.columnas[0].tipo)}</h3>
-        {idxDestacada > 0 && (
-          <span className="dm-ficha-destacado">
-            <strong>{formatearCelda(valores[idxDestacada], doc.columnas[idxDestacada].tipo)}</strong>
-            <small>{doc.columnas[idxDestacada].titulo.toLowerCase()}</small>
-          </span>
-        )}
+    <section id="zona-reporte-general" className="tarjeta-panel reporte-general-ejecutivo">
+      <header className="reporte-general-head text-center mb-6">
+        <Logo alt="DeereMax" className="mx-auto mb-2" />
+        <h3 className="font-extrabold text-base tracking-wider text-slate-900 dark:text-white">DEEREMAX</h3>
+        <h4 className="font-bold text-sm text-slate-700 dark:text-slate-200">REPORTE GENERAL SEMANAL DE PRODUCTORES</h4>
+        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">SEMANA {meta.semana} DEL AÑO {meta.anio}</p>
+        <p className="text-xs text-slate-600 dark:text-slate-300">{meta.periodoTexto}</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Fecha de generación: {meta.fechaGeneracion}</p>
       </header>
-      <dl>
-        {filas.map((fila) => (
-          <div key={fila.titulo}>
-            <dt>{fila.titulo}</dt>
-            <dd>
-              {fila.partes.map((p, k) => (
-                <span key={k} className="dm-ficha-parte">
-                  {p.sub && <small>{p.sub}</small>}
-                  <b>{p.valor}</b>
-                </span>
-              ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </article>
-  )
-}
-
-/* -------- Vista previa desde el modelo (idéntica a lo exportado) -------- */
-function VistaPrevia({ doc }: { doc: ReporteDocumento }) {
-  const grupos = useMemo(() => {
-    const out: Array<{ titulo: string; span: number }> = []
-    doc.columnas.forEach((c) => {
-      const ult = out[out.length - 1]
-      if (ult && c.grupo && ult.titulo === c.grupo) ult.span++
-      else out.push({ titulo: c.grupo ?? '', span: 1 })
-    })
-    return out
-  }, [doc.columnas])
-  const hayGrupos = doc.columnas.some((c) => c.grupo)
-
-  return (
-    <div className="dm-hoja">
-      <div className="dm-hoja-franja" aria-hidden="true" />
-      <div className="dm-hoja-cuerpo">
-        <header className="dm-hoja-cabecera">
-          <img src="/logoDeereMax.jpeg" alt="DeereMax" className="dm-hoja-logo" />
-          <div className="dm-hoja-titulos">
-            <span>DEEREMAX</span>
-            <h2>{doc.titulo}</h2>
-          </div>
-          <p className="dm-hoja-emitido">Emitido el <br /><strong>{doc.emitido}</strong></p>
-        </header>
-        <dl className="dm-hoja-datos">
-          {doc.encabezado.map((e) => (
-            <div key={e.etiqueta}><dt>{e.etiqueta}</dt><dd>{e.valor}</dd></div>
-          ))}
-        </dl>
-
-        {/* Escritorio / tablet: tabla formal */}
-        <div className="dm-hoja-tabla-wrap">
-          <table className="dm-hoja-tabla">
-            <thead>
-              {hayGrupos && (
-                <tr className="dm-hoja-grupos">
-                  {grupos.map((g, i) => <th key={i} colSpan={g.span}>{g.titulo}</th>)}
-                </tr>
-              )}
-              <tr>
-                {doc.columnas.map((c) => <th key={c.clave} className={c.tipo !== 'texto' ? 'der' : undefined}>{c.titulo}</th>)}
+      <div className="tabla-wrap">
+        <table className="responsive-table tabla-general-ejecutiva">
+          <thead>
+            <tr>
+              <th>Productor</th>
+              <th>Cestas Americanas</th>
+              <th>Cestas Hindú</th>
+              <th>Americanas Empacadas</th>
+              <th>Hindú Empacadas</th>
+              <th>Total Cestas</th>
+              <th>Total Cajas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((f) => (
+              <tr key={f.productorId}>
+                <td data-label="Productor">{f.productor}</td>
+                <td data-label="Cestas Americanas">{n(f.totalCestasAmericanasEnviadas)}</td>
+                <td data-label="Cestas Hindú">{n(f.totalCestasHinduEnviadas)}</td>
+                <td data-label="Americanas Empacadas">{n(f.totalAmericanasEmpacadas)}</td>
+                <td data-label="Hindú Empacadas">{n(f.totalHinduEmpacadas)}</td>
+                <td data-label="Total Cestas">{n(f.totalCestasEnviadas)}</td>
+                <td data-label="Total Cajas">{n(f.totalCajasEmpacadas)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {doc.filas.map((f, r) => (
-                <tr key={r}>
-                  {f.map((v, i) => <td key={i} className={doc.columnas[i].tipo !== 'texto' ? 'der' : undefined}>{formatearCelda(v, doc.columnas[i].tipo)}</td>)}
-                </tr>
-              ))}
-            </tbody>
-            {doc.totales && (
-              <tfoot>
-                <tr>
-                  {doc.totales.map((v, i) => <td key={i} className={doc.columnas[i].tipo !== 'texto' ? 'der' : undefined}>{formatearCelda(v, doc.columnas[i].tipo)}</td>)}
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
-
-        {/* Celular: cada fila como ficha compacta, agrupada por categoría */}
-        <div className="dm-hoja-fichas">
-          {doc.filas.map((f, r) => <Ficha key={r} doc={doc} valores={f} />)}
-          {doc.totales && <Ficha doc={doc} valores={doc.totales} total />}
-        </div>
-
-        {doc.notas.length > 0 && (
-          <section className="dm-hoja-notas">
-            <h3>Observaciones</h3>
-            <ul>{doc.notas.map((n) => <li key={n}>{n}</li>)}</ul>
-          </section>
-        )}
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>TOTAL</th>
+              <th>{n(meta.totalCestasAmericanasEnviadas)}</th>
+              <th>{n(meta.totalCestasHinduEnviadas)}</th>
+              <th>{n(meta.totalAmericanasEmpacadas)}</th>
+              <th>{n(meta.totalHinduEmpacadas)}</th>
+              <th>{n(meta.totalCestasEnviadas)}</th>
+              <th>{n(meta.totalCajasEmpacadas)}</th>
+            </tr>
+          </tfoot>
+        </table>
       </div>
-    </div>
+    </section>
   )
 }
 
-/* -------- Barra de exportación (fija abajo en el celular) -------- */
-function BarraExportar({
-  doc,
-  onExportado,
-  onError,
-  onExito,
-}: {
-  doc: ReporteDocumento | null
-  onExportado: VistaReportesProps['onExportado']
-  onError: (m: string) => void
-  onExito: (m: string) => void
-}) {
-  const [ocupado, setOcupado] = useState<FormatoReporte | 'compartir' | null>(null)
-  const [compartible] = useState(() => {
-    if (typeof navigator === 'undefined' || !navigator.canShare) return false
-    try {
-      return navigator.canShare({ files: [new File([new Blob(['x'])], 'x.pdf', { type: 'application/pdf' })] })
-    } catch {
-      return false
-    }
-  })
-  const deshabilitado = !doc || doc.filas.length === 0 || ocupado !== null
+/* -------- Exportaciones originales -------- */
+const exportarProductor = async (formato: FormatoExportacion, reporte: Reporte, productor: Productor | null) => {
+  const base = `reporte-productor-${llaveSemana(reporte.semana, reporte.anio)}`
+  if (formato === 'csv') {
+    const { exportRowsToCsv } = await import('../../services/exporters')
+    const filas: Array<Array<string | number>> = [
+      ['Productor', 'Semana inicio', 'Semana fin', 'Fecha', 'Cestas A', 'Cestas H', 'A 4kg', 'A 5kg', 'A 7kg', 'H 4kg', 'H 5kg', 'H 7kg', 'Total cajas', 'Rend A', 'Rend H', 'Estado'],
+    ]
+    reporte.detalle_reporte.forEach((d) => {
+      const c = computeDailyTotals(d)
+      filas.push([
+        productor?.nombre ?? 'N/A', reporte.fecha_inicio, reporte.fecha_fin, d.fecha,
+        String(d.cestas_a), String(d.cestas_h), String(d.americana_4), String(d.americana_5), String(d.americana_7),
+        String(d.hindu_4), String(d.hindu_5), String(d.hindu_7), String(c.totalBoxes),
+        c.rendimientoA.toFixed(2), c.rendimientoH.toFixed(2),
+        c.rendimientoA > 0.5 || c.rendimientoH > 0.5 ? 'BUENO' : 'BAJO RENDIMIENTO',
+      ])
+    })
+    exportRowsToCsv(filas, `${base}.csv`)
+    return `${base}.csv`
+  }
+  const mod = await import('../../services/reporteEmpaque')
+  if (formato === 'xlsx') {
+    await mod.exportarReporteEmpaqueExcel(reporte, productor, `${base}.xlsx`)
+    return `${base}.xlsx`
+  }
+  const el = document.getElementById('reporte-empaque-productor')
+  if (!el) throw new Error('El reporte no está visible en pantalla.')
+  if (formato === 'pdf') await mod.exportarReporteEmpaquePDF(el, `${base}.pdf`)
+  else await mod.exportarReporteEmpaquePNG(el, `${base}.png`)
+  return `${base}.${formato}`
+}
 
-  const ejecutar = async (formato: FormatoReporte | 'compartir') => {
-    if (!doc) return
+const exportarGeneral = async (formato: FormatoExportacion, filas: FilaGeneralSemanal[], meta: MetaGeneral) => {
+  const base = `reporte-general-${llaveSemana(meta.semana, meta.anio)}`
+  const ex = await import('../../services/exporters')
+  if (formato === 'csv') {
+    ex.exportRowsToCsv(
+      [
+        ['Productor', 'Total de Cestas Americanas Enviadas', 'Total de Cestas Hindú Enviadas', 'Total de Americanas Empacadas', 'Total de Hindú Empacadas', 'Total de Cestas Enviadas', 'Total de Cajas Empacadas'],
+        ...filas.map((f) => [f.productor, String(f.totalCestasAmericanasEnviadas), String(f.totalCestasHinduEnviadas), String(f.totalAmericanasEmpacadas), String(f.totalHinduEmpacadas), String(f.totalCestasEnviadas), String(f.totalCajasEmpacadas)]),
+      ],
+      `${base}.csv`,
+    )
+    return `${base}.csv`
+  }
+  if (formato === 'xlsx') {
+    await ex.exportRowsToExcel(
+      filas.map((f) => ({
+        Productor: f.productor,
+        TotalCestasAmericanasEnviadas: f.totalCestasAmericanasEnviadas,
+        TotalCestasHinduEnviadas: f.totalCestasHinduEnviadas,
+        TotalAmericanasEmpacadas: f.totalAmericanasEmpacadas,
+        TotalHinduEmpacadas: f.totalHinduEmpacadas,
+        TotalCestasEnviadas: f.totalCestasEnviadas,
+        TotalCajasEmpacadas: f.totalCajasEmpacadas,
+      })),
+      `${base}.xlsx`,
+      'Reporte General Semanal',
+    )
+    return `${base}.xlsx`
+  }
+  const el = document.getElementById('zona-reporte-general')
+  if (!el) throw new Error('El reporte no está visible en pantalla.')
+  if (formato === 'pdf') await ex.exportElementToPdf(el, `${base}.pdf`)
+  else await ex.exportElementToImage(el, `${base}.png`)
+  return `${base}.${formato}`
+}
+
+export function VistaReportes(p: VistaReportesProps) {
+  const [pestana, setPestana] = useState<Pestana>('productor')
+  const [ocupado, setOcupado] = useState<FormatoExportacion | null>(null)
+
+  const hayDatos = pestana === 'productor' ? Boolean(p.reporteProductor) : p.filasGeneral.length > 0
+  const cargando = pestana === 'productor' ? p.cargandoProductor : p.cargandoGeneral
+
+  const exportar = async (formato: FormatoExportacion) => {
     setOcupado(formato)
     try {
-      const mod = await import('../../lib/reportes/exportar')
-      if (formato === 'compartir') {
-        await mod.compartirReporte(doc, 'pdf')
-      } else {
-        await mod.exportarReporte(doc, formato)
-        onExito(`${ETIQUETA[formato]} descargado.`)
-      }
-      onExportado(formato, doc)
+      const archivo =
+        pestana === 'productor'
+          ? await exportarProductor(formato, p.reporteProductor as Reporte, p.productor)
+          : await exportarGeneral(formato, p.filasGeneral, p.metaGeneral)
+      p.onExito(`${ETIQUETA[formato]} exportado con éxito.`)
+      p.onExportado(formato, pestana, archivo)
     } catch (err) {
-      const e = err as Error
-      if (e?.name !== 'AbortError') onError(`No se pudo ${formato === 'compartir' ? 'compartir' : 'exportar'}: ${e?.message ?? String(err)}`)
+      p.onError(`No se pudo exportar: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setOcupado(null)
     }
   }
 
-  const boton = (formato: FormatoReporte | 'compartir', icono: ReactNode, texto: string, primario = false) => (
-    <button key={formato} type="button" className={`dm-exportar-btn ${primario ? 'primario' : ''}`} onClick={() => void ejecutar(formato)} disabled={deshabilitado} aria-busy={ocupado === formato}>
+  const boton = (formato: FormatoExportacion, icono: ReactNode, texto: string, primario = false) => (
+    <button
+      key={formato}
+      type="button"
+      className={`dm-exportar-btn ${primario ? 'primario' : ''}`}
+      onClick={() => void exportar(formato)}
+      disabled={!hayDatos || cargando || ocupado !== null}
+      aria-busy={ocupado === formato}
+    >
       {ocupado === formato ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : icono}
       <span>{texto}</span>
     </button>
   )
 
   return (
-    <div className="dm-exportar" role="toolbar" aria-label="Exportar reporte">
-      {boton('pdf', <FileText size={17} aria-hidden="true" />, 'PDF', true)}
-      {boton('xlsx', <FileSpreadsheet size={17} aria-hidden="true" />, 'Excel')}
-      {boton('png', <ImageDown size={17} aria-hidden="true" />, 'Imagen')}
-      {boton('csv', <FileType2 size={17} aria-hidden="true" />, 'CSV')}
-      {compartible && boton('compartir', <Share2 size={17} aria-hidden="true" />, 'Compartir')}
-    </div>
-  )
-}
-
-export function VistaReportes(p: VistaReportesProps) {
-  const [pestana, setPestana] = useState<Pestana>('productor')
-
-  const docProductor = useMemo(
-    () => (p.reporteProductor ? armarReporteProductor(p.reporteProductor, p.productor) : null),
-    [p.reporteProductor, p.productor],
-  )
-  const docGeneral = useMemo(() => armarReporteGeneral(p.filasGeneral, p.metaGeneral), [p.filasGeneral, p.metaGeneral])
-  const doc = pestana === 'productor' ? docProductor : docGeneral
-  const cargando = pestana === 'productor' ? p.cargandoProductor : p.cargandoGeneral
-
-  return (
     <section className="dm-vista dm-reportes" aria-labelledby="titulo-reportes">
       <header className="dm-vista-cabecera dm-reportes-cabecera">
         <div>
           <h1 id="titulo-reportes"><FileText size={20} aria-hidden="true" /> Reportes ejecutivos</h1>
-          <p>Consulta la semana y descárgala en PDF, Excel, imagen o CSV. Todos los formatos muestran exactamente lo mismo.</p>
+          <p>Elige el reporte y la semana; luego descárgalo en el formato que necesites.</p>
         </div>
         <Segmentado
           etiqueta="Tipo de reporte"
@@ -287,22 +291,28 @@ export function VistaReportes(p: VistaReportesProps) {
           <SkeletonFilas filas={5} />
         ) : pestana === 'general' && !p.generalDisponible ? (
           <EstadoVacio titulo="El reporte general no está disponible" detalle="Falta la función reporte_general_semanal_productores en la base de datos." />
-        ) : !doc || doc.filas.length === 0 ? (
+        ) : !hayDatos ? (
           <EstadoVacio
-            titulo="No hay capturas en esta semana"
-            detalle={pestana === 'productor' ? `${p.productor?.nombre ?? 'El productor'} no tiene registros en la semana seleccionada. Usa las flechas para cambiar de semana.` : 'Ningún productor tiene capturas en la semana seleccionada.'}
+            titulo="No hay datos registrados para esta semana"
+            detalle={pestana === 'productor' ? `${p.productor?.nombre ?? 'El productor'} no tiene capturas en la semana seleccionada. Usa las flechas para cambiar de semana.` : 'Ningún productor tiene capturas en la semana seleccionada.'}
           />
+        ) : pestana === 'productor' ? (
+          <div className="dm-cuadro-original">
+            <ReporteEmpaque id="reporte-empaque-productor" reporte={p.reporteProductor as Reporte} productor={p.productor} />
+          </div>
         ) : (
-          <>
-            <div className="dm-ministats">
-              {doc.cifras.map((c) => <MiniStat key={c.titulo} etiqueta={c.titulo} valor={c.valor} />)}
-            </div>
-            <VistaPrevia doc={doc} />
-          </>
+          <div className="dm-cuadro-original">
+            <CuadroGeneral filas={p.filasGeneral} meta={p.metaGeneral} />
+          </div>
         )}
       </article>
 
-      <BarraExportar doc={doc} onExportado={p.onExportado} onError={p.onError} onExito={p.onExito} />
+      <div className="dm-exportar" role="toolbar" aria-label="Exportar reporte">
+        {boton('pdf', <FileText size={17} aria-hidden="true" />, 'PDF', true)}
+        {boton('xlsx', <FileSpreadsheet size={17} aria-hidden="true" />, 'Excel')}
+        {boton('png', <ImageDown size={17} aria-hidden="true" />, 'PNG')}
+        {boton('csv', <FileType2 size={17} aria-hidden="true" />, 'CSV')}
+      </div>
     </section>
   )
 }

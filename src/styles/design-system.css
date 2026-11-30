@@ -900,54 +900,9 @@ html.dark table tbody tr { background: transparent; }
 .dm-semana-centro input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; min-height: 0 !important; }
 .dm-semana-centro:focus-within { box-shadow: var(--focus-ring); border-radius: 8px; }
 
-/* Hoja del reporte: documento blanco con tinta oscura en ambos temas */
-.dm-hoja { background: #ffffff; color: #18221c; border: 1px solid #dde3da; border-radius: 12px; overflow: hidden; color-scheme: light; }
-.dm-hoja-franja { height: 6px; background: linear-gradient(90deg, #27852b 0 72%, #e3c52b 72% 100%); }
-.dm-hoja-cuerpo { padding: 18px; display: grid; gap: 14px; }
-.dm-hoja-cabecera { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 3px double #18221c; }
-.dm-hoja-logo { width: 72px; height: auto; flex: 0 0 auto; }
-.dm-hoja-titulos { flex: 1 1 auto; min-width: 0; }
-.dm-hoja-titulos span { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; color: #27852b; }
-.dm-hoja-titulos h2 { margin: 2px 0 0; font-size: 1.05rem; font-weight: 800; text-transform: uppercase; color: #18221c; line-height: 1.2; }
-.dm-hoja-emitido { margin: 0; font-size: 0.7rem; color: #64748b; text-align: right; }
-.dm-hoja-emitido strong { color: #18221c; font-size: 0.76rem; }
-.dm-hoja-datos { margin: 0; display: grid; gap: 6px 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.dm-hoja-datos div { display: flex; gap: 6px; min-width: 0; font-size: 0.82rem; }
-.dm-hoja-datos dt { color: #64748b; font-weight: 700; }
-.dm-hoja-datos dt::after { content: ':'; }
-.dm-hoja-datos dd { margin: 0; font-weight: 700; color: #18221c; min-width: 0; overflow-wrap: anywhere; }
-
-.dm-hoja-tabla-wrap { overflow-x: auto; border: 1px solid #dde3da; border-radius: 10px; }
-.dm-hoja-tabla { width: 100%; border-collapse: collapse; font-size: 0.8rem; color: #18221c; background: #fff; }
-.dm-hoja-tabla th, html.dark .dm-hoja-tabla th { padding: 8px 10px; font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; color: #fff; background: #27852b; border: none; text-align: left; }
-.dm-hoja-tabla .dm-hoja-grupos th, html.dark .dm-hoja-tabla .dm-hoja-grupos th { background: #103d20; color: #e3c52b; text-align: center; padding: 6px 10px; }
-.dm-hoja-tabla td, html.dark .dm-hoja-tabla td { padding: 8px 10px; border: none; border-bottom: 1px solid #e8ece6; color: #18221c; background: transparent; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.dm-hoja-tabla tbody tr:nth-child(even) td, html.dark .dm-hoja-tabla tbody tr:nth-child(even) td { background: #f4f7f2; }
-.dm-hoja-tabla tbody tr:hover td, html.dark .dm-hoja-tabla tbody tr:hover td { background: #eaf3e9; }
-.dm-hoja-tabla tfoot td, html.dark .dm-hoja-tabla tfoot td { background: #fbf4d4; border-top: 2px solid #e3c52b; font-weight: 800; color: #18221c; }
-.dm-hoja-tabla .der { text-align: right; }
-
-.dm-hoja-fichas { display: none; gap: 10px; }
-.dm-ficha { border: 1px solid #dde3da; border-radius: 12px; overflow: hidden; background: #fff; }
-.dm-ficha header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; background: #27852b; color: #fff; }
-.dm-ficha h3 { margin: 0; font-size: 0.9rem; font-weight: 800; color: #fff; min-width: 0; overflow-wrap: anywhere; }
-.dm-ficha-destacado { display: inline-flex; align-items: baseline; gap: 4px; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); }
-.dm-ficha-destacado strong { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
-.dm-ficha-destacado small { font-size: 0.66rem; opacity: 0.85; }
-.dm-ficha dl { margin: 0; padding: 4px 12px 8px; display: grid; }
-.dm-ficha dl > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed #e3e8e0; min-width: 0; }
-.dm-ficha dl > div:last-child { border-bottom: none; }
-.dm-ficha dt { color: #475569; font-size: 0.78rem; font-weight: 700; min-width: 0; }
-.dm-ficha dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
-.dm-ficha-parte { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
-.dm-ficha-parte small { font-size: 0.66rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; }
-.dm-ficha-parte b { font-size: 0.86rem; color: #18221c; font-variant-numeric: tabular-nums; }
-.dm-ficha-total { border-color: #e3c52b; }
-.dm-ficha-total header { background: #103d20; }
-.dm-ficha-total h3, .dm-ficha-total .dm-ficha-destacado strong { color: #e3c52b; }
-.dm-ficha-total dl { background: #fbf4d4; }
-.dm-hoja-notas h3 { margin: 0 0 6px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #27852b; }
-.dm-hoja-notas ul { margin: 0; padding-left: 18px; font-size: 0.8rem; color: #18221c; display: grid; gap: 3px; }
+/* Cuadro original del reporte: se conserva tal cual; en pantallas angostas se desplaza horizontalmente */
+.dm-cuadro-original { min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+.dm-cuadro-original .hoja-reporte, .dm-cuadro-original .reporte-general-ejecutivo { margin: 0; }
 
 /* Barra de exportar: flotante y fija abajo, sin "partir" la vista */
 .dm-exportar {
@@ -970,13 +925,6 @@ html.dark .dm-exportar-btn {
 .dm-exportar-btn.primario:hover { background: var(--brand-hover); }
 
 @media (max-width: 760px) {
-  .dm-hoja-tabla-wrap { display: none; }
-  .dm-hoja-fichas { display: grid; }
-  .dm-hoja-cuerpo { padding: 14px; gap: 12px; }
-  .dm-hoja-cabecera { flex-wrap: wrap; gap: 10px; }
-  .dm-hoja-logo { width: 56px; }
-  .dm-hoja-emitido { width: 100%; text-align: left; }
-  .dm-hoja-emitido br { display: none; }
   .dm-reporte-panel { padding: 12px; }
   .dm-reportes-cabecera .dm-segmentado { width: 100%; }
   .dm-reportes-cabecera .dm-segmentado button { flex: 1 1 0; }
@@ -989,3 +937,39 @@ html.dark .dm-exportar-btn {
   .dm-exportar-btn { flex-direction: column; gap: 2px; height: 54px; min-height: 54px; padding: 4px 2px; font-size: 0.7rem; justify-content: center; }
   .dm-reportes { padding-bottom: 82px; }
 }
+
+/* ==============================================================================
+   Cuadros de reporte (hoja "Reporte de empaque" y "Reporte general semanal"):
+   conservan EXACTAMENTE los colores originales de DeereMax, en pantalla y al exportar.
+   El sistema de diseño de la app no debe alterar su formato.
+   ============================================================================== */
+html:not(.dark) .hoja-reporte,
+html:not(.dark) .reporte-general-ejecutivo {
+  --primary: #1f6f3d;
+  --primary-dark: #185933;
+  --primary-darker: #114128;
+  --primary-light: #e7f6ed;
+  --verde-900: #14532d;
+  --verde-800: #166534;
+  --verde-700: #15803d;
+  --verde-600: #16a34a;
+  --dorado-500: #d97706;
+  --blanco: #ffffff;
+  --tinta: #0f172a;
+  --gray-50: #f8fafc;
+  --gray-100: #f1f5f9;
+  --gray-200: #e2e8f0;
+  --gray-300: #cbd5e1;
+  --gray-400: #94a3b8;
+  --gray-500: #64748b;
+  --gray-600: #475569;
+  --gray-700: #334155;
+  --gray-800: #1e293b;
+  --gray-900: #0f172a;
+  --success: #16a34a;
+  --warning: #d97706;
+  --muted: #64748b;
+  --linea: #e2e8f0;
+  --suave: #f8fafc;
+}
+html:not(.dark) .hoja-reporte tfoot th { color: #0f172a; }

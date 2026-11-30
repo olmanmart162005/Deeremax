@@ -47,16 +47,10 @@ export const exportRowsToExcel = async (
   workbook.creator = 'DeereMax'
   workbook.created = new Date()
   const sheet = workbook.addWorksheet(sheetName.slice(0, 31))
+  // Mismo formato que la versión anterior (hoja simple: encabezados = nombres de campo).
   const columnas = rows.length > 0 ? Object.keys(rows[0]) : []
-  sheet.columns = columnas.map((key) => ({ header: key, key, width: Math.max(12, Math.min(48, key.length + 4)) }))
-  rows.forEach((row) => {
-    // Neutraliza fórmulas en texto: exceljs escribe strings como texto, nunca como fórmula.
-    sheet.addRow(row)
-  })
-  const header = sheet.getRow(1)
-  header.font = { bold: true, color: { argb: 'FFFFFFFF' } }
-  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } }
-  sheet.views = [{ state: 'frozen', ySplit: 1 }]
+  sheet.addRow(columnas)
+  rows.forEach((row) => sheet.addRow(columnas.map((c) => row[c])))
 
   const buffer = await workbook.xlsx.writeBuffer()
   descargarBlob(

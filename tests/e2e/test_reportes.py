@@ -89,42 +89,42 @@ def t_escritorio_y_formatos(browser):
     ir_a_reportes(page)
     nombre = page.locator('.dm-reporte-productor select option:checked').inner_text()
     rep, cajas = esperado_productor(nombre)
-    expect(page.locator('.dm-hoja-tabla')).to_be_visible()
-    expect(page.locator('.dm-hoja-fichas')).to_be_hidden()
+    # El cuadro mostrado es la hoja ORIGINAL "Reporte de empaque"
+    hoja = page.locator('#reporte-empaque-productor')
+    expect(hoja).to_be_visible()
+    expect(hoja).to_contain_text('REPORTE DE EMPAQUE')
+    expect(hoja.locator('.total-empacado-excel')).to_contain_text(f'{cajas:,}')
     expect(page.locator('.dm-semana-centro strong')).to_have_text('Semana 48 · 2026')
     capturar(page, 'reportes-escritorio')
 
-    # PDF con texto real
+    # PDF original (hoja capturada, A4 horizontal)
     archivo, datos = descargar(page, 'PDF')
-    assert archivo.endswith('.pdf') and datos[:4] == b'%PDF', archivo
-    texto = '\n'.join(p.extract_text() for p in PdfReader(io.BytesIO(datos)).pages)
-    for buscado in ('REPORTE DE EMPAQUE', nombre, f'{cajas:,}', 'Página 1 de 1'):
-        assert buscado in texto, f'PDF sin "{buscado}"'
+    assert archivo == 'reporte-productor-2026-48.pdf' and datos[:4] == b'%PDF', archivo
+    pdf = PdfReader(io.BytesIO(datos))
+    assert len(pdf.pages) == 1 and float(pdf.pages[0].mediabox.width) > float(pdf.pages[0].mediabox.height), 'PDF no es A4 horizontal'
 
-    # Excel con números reales y fila de totales
+    # Excel original: encabezado DEEREMAX / PROD y fila TOTAL con el total de cajas
     archivo, datos = descargar(page, 'Excel')
+    assert archivo == 'reporte-productor-2026-48.xlsx', archivo
     ws = load_workbook(io.BytesIO(datos)).active
-    fila_total = next(r for r in ws.iter_rows() if r[0].value == 'TOTAL')
-    valores = [c.value for c in fila_total]
-    assert cajas in valores, f'Excel total {cajas} no encontrado en {valores}'
-    assert isinstance(valores[1], (int, float)), 'Excel guarda números como texto'
+    assert ws['C1'].value == 'DEEREMAX' and str(ws['C2'].value).startswith('PROD:'), (ws['C1'].value, ws['C2'].value)
+    assert any(r[0].value == 'TOTAL' for r in ws.iter_rows()), 'sin fila TOTAL'
+    assert any(c.value == cajas for r in ws.iter_rows() for c in r), 'Excel sin total de cajas'
 
-    # CSV: totales coinciden
+    # CSV original: mismas columnas que antes
     archivo, datos = descargar(page, 'CSV')
     filas = list(csv.reader(io.StringIO(datos.decode('utf-8-sig'))))
-    assert filas[-1][0] == 'TOTAL' and str(cajas) in filas[-1], filas[-1]
-    assert len(filas) == len(rep['detalle_reporte']) + 2, f'CSV con {len(filas)} filas'
+    assert filas[0][:4] == ['Productor', 'Semana inicio', 'Semana fin', 'Fecha'] and filas[0][-1] == 'Estado', filas[0]
+    assert len(filas) == len(rep['detalle_reporte']) + 1
 
-    # Imagen nítida (2.5x carta horizontal)
-    archivo, datos = descargar(page, 'Imagen')
+    # PNG original (captura de la hoja)
+    archivo, datos = descargar(page, 'PNG')
     img = Image.open(io.BytesIO(datos))
-    assert img.format == 'PNG' and img.width == 1980 and img.height > 600, img.size
+    assert archivo == 'reporte-productor-2026-48.png' and img.format == 'PNG' and img.width > 1000, (archivo, img.size)
     if CAPTURAS:
         img.save(os.path.join(CAPTURAS, 'export-imagen.png'))
 
-    # Cada exportación quedó auditada
-    auditadas = [e for e in sim.escrituras if 'auditoria_eventos' in e[1]]
-    assert len(auditadas) >= 4, f'auditoría: {sim.escrituras}'
+    assert len([e for e in sim.escrituras if 'auditoria_eventos' in e[1]]) >= 4, 'exportaciones sin auditar'
     page.context.close()
 
 
@@ -135,7 +135,7 @@ def t_semana_y_vacio(browser):
     expect(page.locator('.dm-semana-centro strong')).to_have_text('Semana 47 · 2026')
     page.get_by_role('button', name='Semana siguiente').click()
     page.get_by_role('button', name='Semana siguiente').click()
-    expect(page.get_by_text('No hay capturas en esta semana')).to_be_visible()
+    expect(page.get_by_text('No hay datos registrados para esta semana')).to_be_visible()
     for b in page.locator('.dm-exportar-btn').all():
         assert b.is_disabled(), 'Botón de exportar activo sin datos'
     page.context.close()
@@ -146,12 +146,16 @@ def t_general(browser):
     ir_a_reportes(page)
     page.get_by_role('radio', name='General semanal').click()
     filas_esperadas = arnes.reporte_general(48, 2026)
-    expect(page.locator('.dm-hoja-tabla tbody tr')).to_have_count(len(filas_esperadas))
+    cuadro = page.locator('#zona-reporte-general')
+    expect(cuadro).to_contain_text('REPORTE GENERAL SEMANAL DE PRODUCTORES')
+    expect(cuadro.locator('tbody tr')).to_have_count(len(filas_esperadas))
     total = sum(f['total_cajas_empacadas'] for f in filas_esperadas)
-    expect(page.locator('.dm-hoja-tabla tfoot')).to_contain_text(f'{total:,}')
+    expect(cuadro.locator('tfoot')).to_contain_text(f'{total:,}')
+    archivo, datos = descargar(page, 'Excel')
+    ws = load_workbook(io.BytesIO(datos)).active
+    assert [c.value for c in ws[1]][:2] == ['Productor', 'TotalCestasAmericanasEnviadas'], [c.value for c in ws[1]]
     archivo, datos = descargar(page, 'PDF')
-    texto = '\n'.join(p.extract_text() for p in PdfReader(io.BytesIO(datos)).pages)
-    assert 'REPORTE GENERAL SEMANAL' in texto and f'{total:,}' in texto
+    assert archivo == 'reporte-general-2026-48.pdf' and datos[:4] == b'%PDF'
     capturar(page, 'reportes-general-escritorio')
     page.context.close()
 
@@ -159,24 +163,22 @@ def t_general(browser):
 def t_movil(browser, ancho, alto, tema):
     page, _ = arnes.abrir(browser, 'Operador', ancho, alto, tema=tema, movil=True)
     ir_a_reportes(page, movil=True)
-    expect(page.locator('.dm-hoja-fichas')).to_be_visible()
-    expect(page.locator('.dm-hoja-tabla-wrap')).to_be_hidden()
+    expect(page.locator('#reporte-empaque-productor')).to_be_visible()
     barra = page.locator('.dm-exportar').bounding_box()
     nav = page.locator('.bottom-navigation-bar').bounding_box()
     assert barra and nav and barra['y'] + barra['height'] <= nav['y'] + 1, f'barra {barra} tapa nav {nav}'
     assert barra['x'] >= 0 and barra['x'] + barra['width'] <= ancho, 'barra fuera de pantalla'
-    assert page.evaluate('document.documentElement.scrollWidth - window.innerWidth') <= 1, 'scroll horizontal'
-    # La última ficha queda visible por encima de la barra al hacer scroll hasta el final
+    assert page.evaluate('document.documentElement.scrollWidth - window.innerWidth') <= 1, 'scroll horizontal de la página'
     page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
     page.wait_for_timeout(300)
-    ultima = page.locator('.dm-ficha').last.bounding_box()
+    fin = page.locator('.dm-reporte-panel').bounding_box()
     barra = page.locator('.dm-exportar').bounding_box()
-    assert ultima['y'] + ultima['height'] <= barra['y'] + 2, 'la barra tapa la última ficha'
+    assert fin['y'] + fin['height'] <= barra['y'] + 2, 'la barra tapa el final del reporte'
     page.evaluate('window.scrollTo(0, 0)')
     capturar(page, f'reportes-movil-{ancho}-{tema}')
-    page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+    page.evaluate('window.scrollTo(0, 420)')
     page.wait_for_timeout(200)
-    capturar(page, f'reportes-movil-{ancho}-{tema}-final')
+    capturar(page, f'reportes-movil-{ancho}-{tema}-cuadro')
     page.context.close()
 
 
@@ -185,12 +187,12 @@ if __name__ == '__main__':
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(headless=True)
-            caso('Reportes · escritorio: tabla formal y 4 formatos con datos correctos', t_escritorio_y_formatos, b)
+            caso('Reportes · escritorio: cuadro original y 4 formatos como antes', t_escritorio_y_formatos, b)
             caso('Reportes · navegación de semanas y semana sin datos', t_semana_y_vacio, b)
             caso('Reportes · general semanal (Supervisor puede consultar y exportar)', t_general, b)
             for w, h in [(360, 800), (390, 844), (412, 915), (430, 932)]:
-                caso(f'Reportes · móvil {w}x{h} claro: fichas + barra fija sin tapar nada', lambda br, w=w, h=h: t_movil(br, w, h, 'light'), b)
-            caso('Reportes · móvil 390x844 oscuro: hoja legible (blanca)', lambda br: t_movil(br, 390, 844, 'dark'), b)
+                caso(f'Reportes · móvil {w}x{h} claro: cuadro original + barra fija sin tapar nada', lambda br, w=w, h=h: t_movil(br, w, h, 'light'), b)
+            caso('Reportes · móvil 390x844 oscuro', lambda br: t_movil(br, 390, 844, 'dark'), b)
             b.close()
     finally:
         srv.shutdown()
