@@ -6,19 +6,11 @@
 -- lecturas y escrituras, y compara contra lo esperado. TODO se revierte:
 --   * cada intento de escritura corre en un sub-bloque que se deshace;
 --   * el script completo termina en ROLLBACK.
--- No se modifica ningún dato real.
+-- No se modifica ningún dato real. Cada escritura de prueba se deshace dentro de su
+-- propio bloque, aunque el editor confirme instrucción por instrucción.
 -- ==============================================================================
 
 begin;
-
-create temp table dm_resultados (
-  orden serial,
-  usuario text,
-  prueba text,
-  esperado text,
-  obtenido text,
-  estado text
-) on commit drop;
 
 do $$
 declare
@@ -34,7 +26,14 @@ declare
   -- temporal mientras se actúa como 'authenticated' o 'anon'.
   v_items jsonb := '[]'::jsonb;
 begin
-  select id into v_prod from public.productores order by created_at limit 1;
+  -- Para la prueba de DELETE se prefiere un productor sin reportes (evita confundir
+  -- una restricción de llave foránea con un permiso denegado). Se revierte siempre.
+  select p.id into v_prod from public.productores p
+  where not exists (select 1 from public.reportes r where r.productor_id = p.id)
+  order by p.created_at limit 1;
+  if v_prod is null then
+    select id into v_prod from public.productores order by created_at limit 1;
+  end if;
   select id into v_rep from public.reportes order by created_at limit 1;
   select id into v_det from public.detalle_reporte order by created_at limit 1;
 
@@ -150,12 +149,19 @@ begin
   v_items := v_items || jsonb_build_object('u', 'anon', 'p', 'INSERT auditoria_eventos', 'e', 'DENEGADO', 'o', v_res);
   execute 'reset role';
 
-  insert into dm_resultados (usuario, prueba, esperado, obtenido, estado)
-  select i ->> 'u', i ->> 'p', i ->> 'e', i ->> 'o',
-         case when i ->> 'e' = i ->> 'o' then 'OK' else 'FALLA' end
-  from jsonb_array_elements(v_items) as i;
+  -- Se guardan los resultados en una variable de sesión (el SQL Editor confirma cada
+  -- instrucción por separado, por lo que no se usa tabla temporal).
+  perform set_config('dm.resultados_rls', v_items::text, false);
 end $$;
 
-select usuario, prueba, esperado, obtenido, estado from dm_resultados order by orden;
+select
+  i.ord as n,
+  i.item ->> 'u' as usuario,
+  i.item ->> 'p' as prueba,
+  i.item ->> 'e' as esperado,
+  i.item ->> 'o' as obtenido,
+  case when i.item ->> 'e' = i.item ->> 'o' then 'OK' else 'FALLA' end as estado
+from jsonb_array_elements(current_setting('dm.resultados_rls')::jsonb) with ordinality as i(item, ord)
+order by i.ord;
 
 rollback;
