@@ -4,6 +4,7 @@ import { aplicarTema, guardarPreferenciaTema, leerPreferenciaTema, resolverTema,
 import { COLOR_PREDETERMINADO, COLORES, construirTokens, esHex, guardarColorAcento, leerColorAcento } from '../../lib/apariencia'
 import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar } from '../../lib/supabase'
 import { IsotipoDeereMax } from '../auth/MarcaDeereMax'
+import { BUILD_APP, VERSION_APP } from '../../lib/version'
 
 const MODOS: Array<{ valor: ModoTema; titulo: string; icono: typeof Sun }> = [
   { valor: 'light', titulo: 'Claro', icono: Sun },
@@ -219,6 +220,10 @@ export function Configuracion({ onGuardado }: { onGuardado: (msg: string) => voi
           </li>
         </ul>
       </article>
+
+      <p className="dm-version-app">
+        DeereMax · versión <b>{VERSION_APP}</b> · compilada el {new Date(BUILD_APP).toLocaleDateString('es-HN', { day: 'numeric', month: 'short', year: 'numeric' })}
+      </p>
     </section>
   )
 }

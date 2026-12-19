@@ -6,6 +6,7 @@ import './index.css'
 import './styles/design-system.css'
 import './styles/liquid-glass.css'
 import App from './App.tsx'
+import { AvisoActualizacion } from './components/AvisoActualizacion'
 import { inicializarTema } from './lib/tema'
 
 inicializarTema()
@@ -26,6 +27,7 @@ createRoot(document.getElementById('root')!).render(
       {/* Respeta prefers-reduced-motion en todas las animaciones de framer-motion */}
       <MotionConfig reducedMotion="user">
         <App />
+        <AvisoActualizacion />
       </MotionConfig>
     </QueryClientProvider>
   </StrictMode>,

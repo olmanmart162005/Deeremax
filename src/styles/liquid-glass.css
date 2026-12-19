@@ -625,3 +625,51 @@ html.dark .dm-photo-hero-card { color: var(--text-secondary); }
 /* El selector desplazable no debe ensanchar la cabecera del dashboard */
 .dm-dash-cabecera > *, .dm-dash-controles { min-width: 0; max-width: 100%; }
 @media (max-width: 640px) { .dm-dash-cabecera { display: grid; grid-template-columns: minmax(0, 1fr); } .dm-segmentado { min-width: 0; max-width: 100%; } }
+
+/* ==============================================================================
+   Aviso de nueva versión (vidrio flotante)
+   ============================================================================== */
+.dm-actualizacion {
+  position: fixed;
+  z-index: 4500;
+  left: 50%;
+  top: calc(var(--safe-top, 0px) + 12px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 22px;
+  color: #10200f;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 22px 50px -18px rgba(10, 40, 18, 0.5);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(190%);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  animation: dm-aviso-entra 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html.dark .dm-actualizacion { color: #ecf3ec; background: rgba(14, 30, 20, 0.82); border-color: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 22px 50px -18px rgba(0, 0, 0, 0.8); }
+@keyframes dm-aviso-entra { from { opacity: 0; transform: translate(-50%, -16px) scale(0.97); } to { opacity: 1; transform: translate(-50%, 0); } }
+.dm-actualizacion .dm-actualizacion-logo { width: 40px; height: 40px; border-radius: 12px; }
+.dm-actualizacion-texto { flex: 1 1 auto; min-width: 0; display: grid; line-height: 1.25; }
+.dm-actualizacion-texto strong { font-size: 0.9rem; font-weight: 700; }
+.dm-actualizacion-texto span { font-size: 0.78rem; opacity: 0.75; }
+.dm-actualizacion-texto b { font-variant-numeric: tabular-nums; }
+.dm-actualizacion .dm-actualizacion-boton {
+  flex: 0 0 auto; height: 40px; padding: 0 14px; gap: 6px; border: 0; border-radius: 14px;
+  background: linear-gradient(180deg, #2f9139, #1f7a2e); color: #fff; font-weight: 700; font-size: 0.86rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 18px -10px rgba(23, 92, 36, 0.9);
+  display: inline-flex; align-items: center; cursor: pointer;
+}
+.dm-actualizacion .dm-actualizacion-cerrar {
+  flex: 0 0 auto; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: inherit; opacity: 0.6; display: inline-grid; place-items: center; cursor: pointer;
+}
+.dm-actualizacion .dm-actualizacion-cerrar:hover { opacity: 1; background: rgba(127, 127, 127, 0.14); }
+@media (max-width: 420px) { .dm-actualizacion-texto strong { font-size: 0.84rem; } .dm-actualizacion .dm-actualizacion-boton { padding: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .dm-actualizacion { animation: none; } }
+.menu-version { margin: 2px 0 0; text-align: center; font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dm-version-app { margin: 4px 0 0; text-align: center; font-size: 0.76rem; color: var(--text-muted); }
+.dm-actualizacion-texto span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

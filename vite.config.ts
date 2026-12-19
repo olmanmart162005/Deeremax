@@ -1,12 +1,30 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
+
+// Versión visible de la app (package.json) + identificador único de cada compilación.
+const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string
+const BUILD = new Date().toISOString()
+
+/** Publica /version.json en cada compilación; la app lo consulta para avisar que hay una versión nueva. */
+const archivoVersion = (): Plugin => ({
+  name: 'deeremax-version',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: VERSION, build: BUILD }) })
+  },
+})
 
 // https://vite.dev/config/
 export default defineConfig({
   base: '/',
+  define: {
+    __APP_VERSION__: JSON.stringify(VERSION),
+    __APP_BUILD__: JSON.stringify(BUILD),
+  },
   plugins: [
     react(),
+    archivoVersion(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
@@ -45,6 +63,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webmanifest,json}'],
+        globIgnores: ['**/version.json'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

@@ -63,6 +63,7 @@ import {
 import { PantallaLogin } from './components/auth/PantallaLogin'
 import { PantallaAccesoPendiente, PantallaNuevaContrasena } from './components/auth/PantallasAcceso'
 import { IsotipoDeereMax } from './components/auth/MarcaDeereMax'
+import { VERSION_APP } from './lib/version'
 import { HistorialReportes } from './components/vistas/HistorialReportes'
 import { VistaReportes } from './components/reportes/VistaReportes'
 import { Configuracion } from './components/vistas/Configuracion'
@@ -1895,6 +1896,7 @@ function App() {
           <button type="button" className="menu-item menu-item-salir" onClick={() => void cerrarSesionUsuario()}>
             <LogOut size={18} aria-hidden="true" /> <span>Cerrar sesión</span>
           </button>
+          <p className="menu-version">DeereMax v{VERSION_APP}</p>
         </div>
       </aside>
 
