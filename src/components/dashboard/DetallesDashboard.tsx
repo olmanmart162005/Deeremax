@@ -80,7 +80,7 @@ export function DetalleProductores({
         <label className="dm-buscador">
           <Search size={16} aria-hidden="true" />
           <span className="sr-only">Buscar productor</span>
-          <input type="search" placeholder="Buscar por nombre, código, finca o sector" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+          <input type="search" placeholder="Buscar por nombre, código, cuenta o sector" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         </label>
         <Segmentado
           etiqueta="Estado"
@@ -102,7 +102,7 @@ export function DetalleProductores({
         vacio={<EstadoVacio titulo="No hay productores que coincidan" detalle="Ajusta la búsqueda o el filtro de estado." />}
         columnas={[
           { clave: 'nombre', titulo: 'Productor', valorOrden: (p) => p.nombre, render: (p) => (
-            <div className="dm-celda-titulo"><strong>{p.nombre}</strong><span>{p.codigo ?? '—'}{p.finca ? ` · Finca ${p.finca}` : ''}</span></div>
+            <div className="dm-celda-titulo"><strong>{p.nombre}</strong><span>{p.codigo ?? '—'}{p.finca ? ` · Cta. ${p.finca}` : ''}</span></div>
           ) },
           { clave: 'estado', titulo: 'Estado', valorOrden: (p) => (p.activo === false ? 1 : 0), render: (p) => (
             <span className={`dm-chip ${p.activo === false ? 'dm-chip-neutro' : 'dm-chip-ok'}`}>{p.activo === false ? 'Inactivo' : 'Activo'}</span>

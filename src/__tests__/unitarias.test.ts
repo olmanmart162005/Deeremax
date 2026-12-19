@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizarRol, obtenerPermisos, validarPermisoAdmin, validarPermisoEscritura } from '../services/permisos'
-import { esTemporadaNavidad, fechaEnHonduras, saludoSegunHora } from '../lib/temporada'
+import { fechaEnHonduras, saludoSegunHora } from '../lib/temporada'
 import { calcularRango, calcularRangoPrevio, calcularMetricasDashboard } from '../lib/metricas'
 import { escaparCeldaCsv, construirCsv } from '../services/exporters'
 import { rendimientoGlobal, validarCapturaDiaria, getInitialFormState } from '../utils/report'
@@ -36,19 +36,7 @@ describe('Roles y permisos', () => {
   })
 })
 
-describe('Temporada navideña (hora de Honduras, UTC-6)', () => {
-  it('30-nov 23:59 en Honduras: inactiva', () => {
-    expect(esTemporadaNavidad(new Date('2026-12-01T05:59:00Z'))).toBe(false)
-  })
-  it('1-dic 00:00 en Honduras: activa', () => {
-    expect(esTemporadaNavidad(new Date('2026-12-01T06:00:00Z'))).toBe(true)
-  })
-  it('31-dic 23:59 en Honduras: activa', () => {
-    expect(esTemporadaNavidad(new Date('2027-01-01T05:59:00Z'))).toBe(true)
-  })
-  it('1-ene-2027 00:00 en Honduras: se desactiva sola', () => {
-    expect(esTemporadaNavidad(new Date('2027-01-01T06:00:00Z'))).toBe(false)
-  })
+describe('Fecha y hora de Honduras (UTC-6)', () => {
   it('fecha y saludo en zona de Honduras', () => {
     expect(fechaEnHonduras(new Date('2026-12-01T03:00:00Z'))).toBe('2026-11-30')
     expect(saludoSegunHora(new Date('2026-11-29T14:00:00Z'))).toBe('Buenos días') // 8:00 HN

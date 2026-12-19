@@ -12,7 +12,7 @@ export interface BottomNavigationProps {
   puedeVerAuditoria?: boolean
 }
 
-/** Navegación inferior móvil. Respeta el área segura inferior (env(safe-area-inset-bottom)). */
+/** Barra inferior flotante de vidrio (estilo iOS). Respeta el área segura inferior. */
 export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   vistaActual,
   onCambiarVista,
@@ -42,15 +42,16 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               aria-current={activo ? 'page' : undefined}
               onClick={() => onCambiarVista(item.id)}
             >
+              {activo && (
+                <motion.span
+                  className="bottom-nav-pastilla"
+                  layoutId="bottomNavPastilla"
+                  transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                  aria-hidden="true"
+                />
+              )}
               <div className="bottom-nav-icon-wrapper">
-                <Icon size={20} aria-hidden="true" />
-                {activo && (
-                  <motion.div
-                    className="bottom-nav-indicator"
-                    layoutId="bottomNavIndicator"
-                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                  />
-                )}
+                <Icon size={20} strokeWidth={activo ? 2.3 : 1.9} aria-hidden="true" />
               </div>
               <span className="bottom-nav-label">{item.label}</span>
             </button>

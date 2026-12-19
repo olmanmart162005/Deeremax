@@ -25,7 +25,6 @@ import { Drawer } from '../ui/Drawer'
 import { EstadoVacio, Segmentado, SkeletonFilas, Variacion } from '../ui/primitivos'
 import { GraficoProduccionSemanal, GraficoProductores, GraficoRendimiento, GraficoVariedad, Sparkline } from './graficos'
 import { DetalleActividad, DetalleCapturas, DetalleProduccion, DetalleProductores, DetalleRendimiento } from './DetallesDashboard'
-import { BannerNavidad } from '../navidad/BannerNavidad'
 
 type VistaDestino = 'productores' | 'captura' | 'reportes' | 'historial' | 'usuarios' | 'auditoria'
 type DetalleAbierto = null | 'productores' | 'produccion' | 'capturas' | 'acumulado' | 'rendimiento' | 'actividad'
@@ -34,7 +33,6 @@ export type DashboardProps = {
   usuarioNombre: string
   usuarioId: string
   rol: RolUsuario
-  navidad: boolean
   puedeEditar: boolean
   puedeVerAuditoriaCompleta: boolean
   esSuperAdmin: boolean
@@ -86,7 +84,7 @@ function TarjetaKpi({
 
 export default function DashboardEjecutivo(props: DashboardProps) {
   const {
-    usuarioNombre, usuarioId, rol, navidad, puedeEditar, puedeVerAuditoriaCompleta, esSuperAdmin,
+    usuarioNombre, usuarioId, rol, puedeEditar, puedeVerAuditoriaCompleta, esSuperAdmin,
     productores, reportes, cargando, error, onNavegar, onAbrirReporte, onAbrirProductor, onNuevaCaptura,
   } = props
   const hoy = fechaEnHonduras()
@@ -139,7 +137,6 @@ export default function DashboardEjecutivo(props: DashboardProps) {
           <p className="dm-fecha">{fechaLarga()}</p>
           <h1 id="dm-saludo" className="dm-saludo">
             {saludoSegunHora()}, {nombrePila}.
-            {navidad && <span className="destello-titulo" aria-hidden="true"> ✦</span>}
           </h1>
           <p className="dm-subtitulo">Este es el resumen de actividad de DeereMax.</p>
         </div>
@@ -162,8 +159,6 @@ export default function DashboardEjecutivo(props: DashboardProps) {
           <label>Hasta<input type="date" value={hasta} max={hoy} onChange={(e) => setHasta(e.target.value)} /></label>
         </div>
       )}
-
-      {navidad && <BannerNavidad />}
 
       {error && (
         <div className="dm-alerta" role="alert">No se pudieron cargar los datos de producción: {error}</div>

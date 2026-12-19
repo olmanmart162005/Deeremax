@@ -35,7 +35,7 @@ PRUEBAS = []
 
 
 def esperar_app(page):
-    page.wait_for_selector('.dm-dashboard, .login-card, .dm-vista', timeout=15000)
+    page.wait_for_selector('.dm-dashboard, .dml-hoja, .dm-vista', timeout=15000)
 
 
 def menu_textos(page):
@@ -96,7 +96,7 @@ def _(browser):
     page, sim = abrir(browser, 'Super Admin')
     esperar_app(page)
     page.locator('.menu-pie .menu-item-salir').click()
-    expect(page.locator('.login-card')).to_be_visible(timeout=10000)
+    expect(page.locator('.dml-hoja')).to_be_visible(timeout=10000)
     page.context.close()
 
 
@@ -105,7 +105,7 @@ def _(browser):
     page, sim = abrir(browser, 'Pendiente')
     sim.rol = None  # sin perfil en BD
     page.reload()
-    expect(page.get_by_text('Acceso pendiente de autorización')).to_be_visible(timeout=10000)
+    expect(page.get_by_text('El Super Admin debe autorizarla', exact=False)).to_be_visible(timeout=10000)
     assert page.locator('.dm-dashboard').count() == 0
     page.context.close()
 
@@ -114,7 +114,7 @@ def _(browser):
 def _(browser):
     page, sim = abrir(browser, None)
     esperar_app(page)
-    boton = page.get_by_role('button', name='Ingresar con huella o Face ID')
+    boton = page.get_by_role('button', name='Entrar con huella o Face ID')
     expect(boton).to_be_visible()
     boton.click()
     expect(page.get_by_text('pendiente de activación', exact=False)).to_be_visible()
@@ -291,7 +291,8 @@ def _(browser):
     assert page.evaluate("document.documentElement.classList.contains('dark')")
     page.locator('#menu-lateral .menu-item', has_text='Configuración').click()
     page.get_by_role('radio', name='Claro').click()
-    assert not page.evaluate("document.documentElement.classList.contains('dark')")
+    assert not page.evaluate("document.documentElement.classList.contains('dark')")  # vista previa al instante
+    page.get_by_role('button', name='Guardar preferencias').click()
     assert page.evaluate("localStorage.getItem('deeremax_theme_preference')") == 'light'
     page.context.close()
 
@@ -305,26 +306,50 @@ def _(browser):
     page.context.close()
 
 
-@prueba('Navidad · inactiva el 29-nov-2026 (fecha real) sin forzar')
+@prueba('Sin temática navideña en ninguna pantalla')
 def _(browser):
     page, _ = abrir(browser, 'Super Admin')
     esperar_app(page)
     assert not page.evaluate("document.documentElement.classList.contains('temporada-navidad')")
-    assert page.locator('.banner-navidad').count() == 0
+    assert page.locator('.banner-navidad, canvas.navidad-nieve, .guirnalda-navidad').count() == 0
     page.context.close()
 
 
-@prueba('Navidad · vista previa activa banner discreto y se puede ocultar')
+@prueba('Cuentas bancarias · lista las cuentas y el Supervisor no puede editarlas')
 def _(browser):
-    page, _ = abrir(browser, 'Super Admin', navidad=True)
+    page, sim = abrir(browser, 'Supervisor')
     esperar_app(page)
-    assert page.evaluate("document.documentElement.classList.contains('temporada-navidad')")
-    expect(page.locator('.banner-navidad')).to_be_visible()
-    page.get_by_role('button', name='Ocultar mensaje de temporada').click()
-    expect(page.locator('.banner-navidad')).to_have_count(0)
-    nieve = page.locator('canvas.navidad-nieve')
-    if nieve.count():
-        assert page.evaluate("getComputedStyle(document.querySelector('canvas.navidad-nieve')).pointerEvents") == 'none'
+    page.locator('#menu-lateral .menu-item', has_text='Cuentas bancarias').click()
+    expect(page.locator('.dm-cuenta').first).to_be_visible()
+    assert page.locator('.dm-cuenta-valor', has_text='100').count() >= 1
+    assert page.get_by_role('button', name='Editar la cuenta de PRUEBA ALFA').count() == 0
+    assert not sim.escrituras
+    page.context.close()
+
+
+@prueba('Cuentas bancarias · Editar abre el productor con el campo de cuenta enfocado')
+def _(browser):
+    page, _ = abrir(browser, 'Operador')
+    esperar_app(page)
+    page.locator('#menu-lateral .menu-item', has_text='Cuentas bancarias').click()
+    page.get_by_role('button', name='Editar la cuenta de PRUEBA ALFA').click()
+    expect(page.locator('#campo-cuenta-bancaria')).to_have_value('100')
+    page.wait_for_timeout(400)
+    assert page.evaluate("document.activeElement.id") == 'campo-cuenta-bancaria'
+    page.context.close()
+
+
+@prueba('Apariencia · elegir un color se aplica a toda la app y persiste')
+def _(browser):
+    page, _ = abrir(browser, 'Operador')
+    esperar_app(page)
+    page.locator('#menu-lateral .menu-item', has_text='Configuración').click()
+    page.get_by_role('radio', name='Azul').click()
+    page.get_by_role('button', name='Guardar preferencias').click()
+    assert page.evaluate("localStorage.getItem('deeremax_color_acento')") == '#0B5CAD'
+    page.reload()
+    esperar_app(page)
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()") == '#0B5CAD'
     page.context.close()
 
 

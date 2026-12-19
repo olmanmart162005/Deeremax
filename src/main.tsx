@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'framer-motion'
 import './index.css'
 import './styles/design-system.css'
-import './styles/navidad.css'
+import './styles/liquid-glass.css'
 import App from './App.tsx'
 import { inicializarTema } from './lib/tema'
 

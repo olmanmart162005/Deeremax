@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowLeft, Eye, EyeOff, Fingerprint, LockKeyhole, LogIn, Mail, Send, Sparkles } from 'lucide-react'
+import { Eye, EyeOff, Fingerprint, Loader2, LockKeyhole, Mail, Send } from 'lucide-react'
 import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar, supabase } from '../../lib/supabase'
 import { diagnosticarBiometria, esWebAuthnSoportado, iniciarSesionConPasskey, MENSAJES_BIOMETRIA, type EstadoBiometria } from '../../services/passkeys'
-import { Logo } from '../Logo'
-import { ThemeToggle } from '../ThemeToggle'
+import { AccesoOndas } from './AccesoOndas'
 
 const MAX_INTENTOS = 5
 const BLOQUEO_MS = 30_000
 
 type Props = {
-  navidad: boolean
   mensajeInicial?: string | null
 }
 
@@ -19,7 +16,7 @@ type Props = {
  * Se eliminó el acceso alternativo con contraseña fija "123456" y los usuarios
  * simulados que permitían entrar a la interfaz sin autenticación real.
  */
-export function PantallaLogin({ navidad, mensajeInicial }: Props) {
+export function PantallaLogin({ mensajeInicial }: Props) {
   const [modo, setModo] = useState<'login' | 'recuperar'>('login')
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
@@ -116,152 +113,139 @@ export function PantallaLogin({ navidad, mensajeInicial }: Props) {
     if (!res.exitoso && res.error && !res.error.includes('cancelada')) setError(res.error)
   }
 
+  const irA = (m: 'login' | 'recuperar') => {
+    setModo(m)
+    setError('')
+    setInfo('')
+  }
+  const enLogin = modo === 'login'
+
   return (
-    <div className={`login-page login-premium ${navidad ? 'login-navidad' : ''}`}>
-      <div className="login-bg-pattern" aria-hidden="true" />
-      <div className="login-bg-orb orb-left" aria-hidden="true" />
-      <div className="login-bg-orb orb-right" aria-hidden="true" />
-      <div className="login-tema">
-        <ThemeToggle />
-      </div>
-
-      <motion.main
-        className="login-card"
-        initial={{ opacity: 0, y: 24, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45, ease: 'easeOut' }}
-        aria-labelledby="titulo-login"
-      >
-        <div className="login-logo-shell">
-          <Logo className="brand-logo" alt="DeereMax" />
-        </div>
-        <p className="login-caption">Control Operativo · Gestión Empresarial</p>
-        <h1 id="titulo-login" className="login-titulo">
-          {modo === 'login' ? 'Iniciar sesión' : 'Recuperar acceso'}
-        </h1>
-        {navidad ? (
-          <p className="login-mensaje-navidad">
-            <Sparkles size={14} aria-hidden="true" /> Felices fiestas de parte de todo el equipo DeereMax
-          </p>
-        ) : (
-          <p className="login-tagline">Soluciones que cultivan el futuro.</p>
-        )}
-
-        {modo === 'login' ? (
-          <form className="login-form" onSubmit={onSubmit} noValidate={false}>
-            <label>
-              Correo electrónico
-              <div className="field-shell">
-                <Mail size={17} aria-hidden="true" />
-                <input
-                  type="email"
-                  inputMode="email"
-                  value={correo}
-                  onChange={(e) => setCorreo(e.target.value)}
-                  required
-                  autoComplete="username webauthn"
-                  maxLength={254}
-                />
-              </div>
-            </label>
-
-            <label>
-              Contraseña
-              <div className="field-shell">
-                <LockKeyhole size={17} aria-hidden="true" />
-                <input
-                  type={mostrarContrasena ? 'text' : 'password'}
-                  value={contrasena}
-                  onChange={(e) => setContrasena(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  maxLength={128}
-                />
-                <button
-                  type="button"
-                  className="field-toggle"
-                  onClick={() => setMostrarContrasena((prev) => !prev)}
-                  aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  aria-pressed={mostrarContrasena}
-                >
-                  {mostrarContrasena ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
-            </label>
-
-            <div role="alert" aria-live="assertive" className="login-alerta">
-              {segundosBloqueo > 0 ? (
-                <span className="error-text">Demasiados intentos fallidos. Intenta de nuevo en {segundosBloqueo} s.</span>
-              ) : error ? (
-                <span className="error-text">{error}</span>
-              ) : null}
+    <AccesoOndas
+      vista={modo}
+      etiqueta={enLogin ? 'Iniciar sesión' : 'Recuperar acceso'}
+      encabezado={enLogin ? { titulo: 'Iniciar sesión', detalle: 'Entra con tu correo de DeereMax.' } : { titulo: 'Recuperar acceso', detalle: 'Te enviaremos un enlace seguro.' }}
+      onVolver={() => irA('login')}
+      titulos={{
+        login: { titulo: <>Bienvenido<br />de nuevo</>, subtitulo: 'Control de empaque y rendimiento de cada productor.' },
+        recuperar: { titulo: <>Recupera<br />tu acceso</>, subtitulo: 'Te enviamos un enlace seguro a tu correo.' },
+      }}
+    >
+      <div className="dml-panel dml-panel-login" aria-hidden={!enLogin}>
+        <form className="login-form" onSubmit={onSubmit}>
+          <div className="dml-campo">
+            <label htmlFor="dml-correo" className="dml-etiqueta">Correo electrónico</label>
+            <div className="dml-input-caja">
+              <Mail size={18} aria-hidden="true" />
+              <input
+                id="dml-correo"
+                className="dml-input"
+                type="email"
+                inputMode="email"
+                value={correo}
+                onChange={(e) => setCorreo(e.target.value)}
+                required
+                autoComplete="username webauthn"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="nombre@deeremax.com"
+                maxLength={254}
+                tabIndex={enLogin ? 0 : -1}
+              />
             </div>
+          </div>
 
-            <button type="submit" disabled={procesando || segundosBloqueo > 0} className="login-submit">
-              <LogIn size={18} aria-hidden="true" /> {procesando ? 'Verificando…' : 'Iniciar sesión'}
-            </button>
-
-            {esWebAuthnSoportado() && estadoBiometria !== 'sin-soporte' && (
-              <button type="button" className="ghost login-biometria" onClick={onBiometria} disabled={procesando}>
-                <Fingerprint size={18} aria-hidden="true" /> Ingresar con huella o Face ID
-              </button>
-            )}
-
-            <div className="login-extras">
-              <label className="remember-check">
-                <input type="checkbox" checked={recordarme} onChange={(e) => setRecordarme(e.target.checked)} />
-                <span>Recordar mi sesión</span>
-              </label>
+          <div className="dml-campo">
+            <label htmlFor="dml-clave" className="dml-etiqueta">Contraseña</label>
+            <div className="dml-input-caja">
+              <LockKeyhole size={18} aria-hidden="true" />
+              <input
+                id="dml-clave"
+                className="dml-input"
+                type={mostrarContrasena ? 'text' : 'password'}
+                value={contrasena}
+                onChange={(e) => setContrasena(e.target.value)}
+                required
+                autoComplete="current-password"
+                placeholder="••••••••"
+                maxLength={128}
+                tabIndex={enLogin ? 0 : -1}
+              />
               <button
                 type="button"
-                className="link-recuperar"
-                onClick={() => {
-                  setModo('recuperar')
-                  setError('')
-                  setInfo('')
-                }}
+                className="dml-ojo"
+                onClick={() => setMostrarContrasena((prev) => !prev)}
+                aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-pressed={mostrarContrasena}
+                tabIndex={enLogin ? 0 : -1}
               >
-                ¿Olvidaste tu contraseña?
+                {mostrarContrasena ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-          </form>
-        ) : (
-          <form className="login-form" onSubmit={onRecuperar}>
-            <p className="login-ayuda">
-              Ingresa tu correo y te enviaremos un enlace seguro para crear una nueva contraseña.
-            </p>
-            <label>
-              Correo electrónico
-              <div className="field-shell">
-                <Mail size={17} aria-hidden="true" />
-                <input
-                  type="email"
-                  inputMode="email"
-                  value={correo}
-                  onChange={(e) => setCorreo(e.target.value)}
-                  required
-                  autoComplete="username"
-                  maxLength={254}
-                />
-              </div>
-            </label>
-            <div role="status" aria-live="polite" className="login-alerta">
-              {info ? <span className="info-text">{info}</span> : null}
-              {error ? <span className="error-text">{error}</span> : null}
-            </div>
-            <button type="submit" disabled={procesando} className="login-submit">
-              <Send size={17} aria-hidden="true" /> {procesando ? 'Enviando…' : 'Enviar enlace'}
-            </button>
-            <button type="button" className="ghost" onClick={() => setModo('login')}>
-              <ArrowLeft size={16} aria-hidden="true" /> Volver al inicio de sesión
-            </button>
-          </form>
-        )}
-      </motion.main>
+          </div>
 
-      <footer className="login-footer">
-        <p>© {new Date().getFullYear()} DeereMax · Conexión cifrada (HTTPS)</p>
-      </footer>
-    </div>
+          <div className="dml-fila">
+            <label className="dml-check">
+              <input type="checkbox" checked={recordarme} onChange={(e) => setRecordarme(e.target.checked)} tabIndex={enLogin ? 0 : -1} />
+              <span>Recordar mi sesión</span>
+            </label>
+            <button type="button" className="dml-enlace" onClick={() => irA('recuperar')} tabIndex={enLogin ? 0 : -1}>
+              ¿Olvidaste tu contraseña?
+            </button>
+          </div>
+
+          <div role="alert" aria-live="assertive" className="dml-alerta">
+            {segundosBloqueo > 0 ? (
+              <span className="error-text">Demasiados intentos fallidos. Intenta de nuevo en {segundosBloqueo} s.</span>
+            ) : error && enLogin ? (
+              <span className="error-text">{error}</span>
+            ) : null}
+          </div>
+
+          <button type="submit" disabled={procesando || segundosBloqueo > 0} className="dml-boton login-submit" tabIndex={enLogin ? 0 : -1}>
+            {procesando ? <><Loader2 size={18} className="dml-giro" aria-hidden="true" /> Verificando…</> : 'Iniciar sesión'}
+          </button>
+
+          {esWebAuthnSoportado() && estadoBiometria !== 'sin-soporte' && (
+            <button type="button" className="dml-boton dml-boton-vidrio login-biometria" onClick={onBiometria} disabled={procesando} tabIndex={enLogin ? 0 : -1}>
+              <Fingerprint size={18} aria-hidden="true" /> Entrar con huella o Face ID
+            </button>
+          )}
+        </form>
+      </div>
+
+      <div className="dml-panel dml-panel-recuperar" aria-hidden={enLogin}>
+        <form className="login-form" onSubmit={onRecuperar}>
+          <p className="dml-ayuda">Escribe el correo de tu cuenta. Si está registrado, te llegará un enlace para crear una contraseña nueva; ábrelo en este mismo navegador.</p>
+          <div className="dml-campo">
+            <label htmlFor="dml-correo-rec" className="dml-etiqueta">Correo electrónico</label>
+            <div className="dml-input-caja">
+              <Mail size={18} aria-hidden="true" />
+              <input
+                id="dml-correo-rec"
+                className="dml-input"
+                type="email"
+                inputMode="email"
+                value={correo}
+                onChange={(e) => setCorreo(e.target.value)}
+                required
+                autoComplete="username"
+                autoCapitalize="none"
+                placeholder="nombre@deeremax.com"
+                maxLength={254}
+                tabIndex={enLogin ? -1 : 0}
+              />
+            </div>
+          </div>
+          <div role="status" aria-live="polite" className="dml-alerta">
+            {info ? <span className="info-text">{info}</span> : null}
+            {error && !enLogin ? <span className="error-text">{error}</span> : null}
+          </div>
+          <button type="submit" disabled={procesando} className="dml-boton" tabIndex={enLogin ? -1 : 0}>
+            {procesando ? <><Loader2 size={18} className="dml-giro" aria-hidden="true" /> Enviando…</> : <><Send size={17} aria-hidden="true" /> Enviar enlace</>}
+          </button>
+        </form>
+      </div>
+    </AccesoOndas>
   )
 }

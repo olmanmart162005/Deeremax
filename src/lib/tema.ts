@@ -1,3 +1,5 @@
+import { aplicarColorAcento, leerColorAcento } from './apariencia'
+
 export type ModoTema = 'light' | 'dark' | 'auto'
 
 const CLAVE_TEMA = 'deeremax_theme_preference'
@@ -15,7 +17,8 @@ export const leerPreferenciaTema = (): ModoTema => {
 export const resolverTema = (modo: ModoTema): 'light' | 'dark' =>
   modo === 'auto' ? (consultaOscuro().matches ? 'dark' : 'light') : modo
 
-export const aplicarTema = (modo: ModoTema) => {
+/** Aplica modo y color. `color` permite previsualizar sin guardar (Configuración → Apariencia). */
+export const aplicarTema = (modo: ModoTema, color: string = leerColorAcento()) => {
   const efectivo = resolverTema(modo)
   const root = document.documentElement
   root.classList.toggle('dark', efectivo === 'dark')
@@ -23,6 +26,7 @@ export const aplicarTema = (modo: ModoTema) => {
   root.style.colorScheme = efectivo
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', efectivo === 'dark' ? '#0b1f14' : '#14532d')
+  aplicarColorAcento(color, efectivo === 'dark')
 }
 
 export const guardarPreferenciaTema = (modo: ModoTema) => {

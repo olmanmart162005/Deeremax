@@ -1,0 +1,627 @@
+/* ==============================================================================
+   DeereMax · Liquid Glass (v3 · 2026-12)
+   Se carga AL FINAL. Redefine los tokens con la paleta verde cálido del logotipo y
+   convierte las superficies en vidrio: fondo con luz suave, barras y menús translúcidos
+   con desenfoque, tarjetas con brillo interior y barra inferior flotante tipo iOS.
+   ============================================================================== */
+
+:root {
+  --dm-verde: #2f9139;
+  --dm-verde-oscuro: #1a5f27;
+  --dm-verde-profundo: #0f3d1b;
+  --dm-amarillo: #e8bd2c;
+
+  --surface-app: #eef3ea;
+  --surface-base: rgba(255, 255, 255, 0.66);
+  --surface-raised: rgba(255, 255, 255, 0.86);
+  --surface-sunken: rgba(24, 80, 34, 0.045);
+  --surface-hover: rgba(47, 145, 57, 0.075);
+  --border-subtle: rgba(22, 70, 34, 0.09);
+  --border-strong: rgba(22, 70, 34, 0.17);
+  --text-primary: #0f1f13;
+  --text-secondary: #3d5043;
+  --text-muted: #66786b;
+  --brand: #1f7a2e;
+  --brand-hover: #186526;
+  --brand-text: #1b6b28;
+  --brand-soft: rgba(47, 145, 57, 0.12);
+  --brand-ring: rgba(47, 145, 57, 0.3);
+  --accent: #e8bd2c;
+  --accent-text: #785a00;
+  --accent-soft: rgba(232, 189, 44, 0.17);
+  --sidebar-bg: rgba(255, 255, 255, 0.58);
+  --sidebar-text: #3d5043;
+  --sidebar-heading: #7f8f83;
+  --sidebar-active-bg: rgba(47, 145, 57, 0.13);
+  --sidebar-active-text: #145322;
+  --chart-1: #2f9139;
+  --chart-2: #e8bd2c;
+  --chart-grid: rgba(22, 70, 34, 0.08);
+  --chart-text: #66786b;
+
+  --glass-blur: blur(22px) saturate(180%);
+  --glass-borde: rgba(255, 255, 255, 0.72);
+  --glass-brillo: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  --glass-solido: rgba(255, 255, 255, 0.82);
+  --shadow-xs: 0 1px 2px rgba(15, 61, 27, 0.04), 0 10px 28px -18px rgba(15, 61, 27, 0.22);
+  --shadow-sm: 0 2px 6px rgba(15, 61, 27, 0.05), 0 14px 34px -20px rgba(15, 61, 27, 0.26);
+  --shadow-md: 0 4px 10px rgba(15, 61, 27, 0.05), 0 22px 44px -22px rgba(15, 61, 27, 0.34);
+  --shadow-lg: 0 30px 70px -28px rgba(10, 40, 18, 0.45);
+
+  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-card: 20px;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --bottom-nav-height: 66px;
+}
+
+html.dark {
+  --dm-verde: #2f9139;
+  --dm-verde-oscuro: #17542a;
+  --dm-verde-profundo: #0c2e16;
+  --surface-app: #06110a;
+  --surface-base: color-mix(in srgb, var(--tono-superficie, #1c3824) 42%, transparent);
+  --surface-raised: rgba(16, 34, 22, 0.9);
+  --surface-sunken: rgba(0, 0, 0, 0.22);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --text-primary: #ecf3ec;
+  --text-secondary: #b8c7bb;
+  --text-muted: #859689;
+  --brand: #2a8a35;
+  --brand-hover: #33a03f;
+  --brand-text: #8fd36b;
+  --brand-soft: rgba(143, 211, 107, 0.12);
+  --brand-ring: rgba(143, 211, 107, 0.32);
+  --accent-text: #f0cf5c;
+  --accent-soft: rgba(232, 189, 44, 0.13);
+  --sidebar-bg: rgba(12, 28, 18, 0.62);
+  --sidebar-text: #b8c7bb;
+  --sidebar-heading: #6f8174;
+  --sidebar-active-bg: rgba(143, 211, 107, 0.12);
+  --sidebar-active-text: #ecf3ec;
+  --chart-1: #5cb85a;
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-text: #859689;
+  --glass-borde: rgba(255, 255, 255, 0.1);
+  --glass-brillo: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --glass-solido: rgba(14, 30, 20, 0.86);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -20px rgba(0, 0, 0, 0.7);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3), 0 16px 36px -20px rgba(0, 0, 0, 0.75);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35), 0 24px 48px -22px rgba(0, 0, 0, 0.8);
+  --shadow-lg: 0 32px 72px -28px rgba(0, 0, 0, 0.85);
+}
+
+/* ─── Fondo con luz (fijo, detrás de todo) ─────────────────────────── */
+body,
+html.dark body {
+  background: var(--surface-app);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.dm-app { position: relative; isolation: isolate; min-height: 100dvh; }
+.dm-app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48% 42% at 12% 8%, var(--brillo-1, rgba(125, 189, 78, 0.32)), transparent 72%),
+    radial-gradient(40% 38% at 92% 14%, rgba(232, 189, 44, 0.2), transparent 70%),
+    radial-gradient(55% 50% at 78% 92%, var(--brillo-2, rgba(47, 145, 57, 0.2)), transparent 72%),
+    radial-gradient(45% 40% at 8% 88%, rgba(232, 189, 44, 0.12), transparent 70%),
+    linear-gradient(180deg, var(--fondo-claro-1, #f2f6ee) 0%, var(--fondo-claro-2, #e9f0e4) 100%);
+}
+html.dark .dm-app::before {
+  background:
+    radial-gradient(50% 42% at 10% 6%, var(--brillo-1, rgba(47, 145, 57, 0.3)), transparent 72%),
+    radial-gradient(40% 36% at 94% 12%, rgba(232, 189, 44, 0.09), transparent 70%),
+    radial-gradient(55% 50% at 80% 95%, var(--brillo-2, rgba(31, 122, 46, 0.26)), transparent 72%),
+    linear-gradient(180deg, var(--fondo-oscuro-1, #071409) 0%, var(--fondo-oscuro-2, #050e08) 100%);
+}
+
+/* ─── Superficie de vidrio reutilizable ────────────────────────────── */
+.dm-panel, html.dark .dm-panel,
+.dm-kpi, html.dark .dm-kpi,
+.dm-bloque,
+.dm-ministat,
+.tarjeta-panel, html.dark .tarjeta-panel,
+.dashboard-panel, html.dark .dashboard-panel,
+.tarjeta-productor, html.dark .tarjeta-productor,
+.encabezado-captura, html.dark .encabezado-captura,
+.seguridad-hero-card, .seguridad-kpi-box, .bloque-seguridad {
+  background: var(--surface-base) !important;
+  border: 1px solid var(--glass-borde) !important;
+  box-shadow: var(--glass-brillo), var(--shadow-xs) !important;
+  border-radius: var(--radius-card) !important;
+}
+@media (min-width: 900px) {
+  .dm-panel, .dm-kpi, .tarjeta-panel, .dashboard-panel, .tarjeta-productor, .encabezado-captura {
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+  }
+}
+/* En móvil el vidrio de las tarjetas es más denso (sin desenfoque, mejor rendimiento) */
+@media (max-width: 899px) {
+  :root { --surface-base: rgba(255, 255, 255, 0.78); }
+  html.dark { --surface-base: color-mix(in srgb, var(--tono-superficie, #1c3824) 66%, transparent); }
+}
+.dm-ministat, .dm-bloque { border-radius: 16px !important; }
+
+.dm-kpi { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.2s ease !important; }
+.dm-kpi:hover { transform: translateY(-2px) !important; box-shadow: var(--glass-brillo), var(--shadow-md) !important; }
+.dm-kpi-icono, .dm-drawer-icono { border-radius: 11px; background: linear-gradient(160deg, rgba(47, 145, 57, 0.16), rgba(47, 145, 57, 0.07)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+html.dark .dm-kpi-icono, html.dark .dm-drawer-icono { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.dm-kpi-valor { font-weight: 780; letter-spacing: -0.035em; }
+
+/* Tarjeta destacada: vidrio verde con reflejo */
+.dm-kpi-destacada, html.dark .dm-kpi-destacada {
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
+    linear-gradient(150deg, var(--dm-verde) 0%, var(--dm-verde-oscuro) 55%, var(--dm-verde-profundo) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 22px 44px -22px rgba(15, 61, 27, 0.7) !important;
+}
+.dm-kpi-destacada .dm-kpi-icono { background: rgba(255, 255, 255, 0.14); color: #ffd84a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+
+/* ─── Barra superior de vidrio ─────────────────────────────────────── */
+.barra-superior,
+html.dark .barra-superior {
+  background: color-mix(in srgb, var(--surface-app) 62%, transparent) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+}
+.marca-top h1 { font-weight: 760; letter-spacing: -0.02em; }
+.marca-top-logo.dm-isotipo { width: 34px; height: 34px; max-height: none; border-radius: 10px; }
+
+.boton-menu, html.dark .boton-menu,
+.theme-toggle-btn, html.dark .theme-toggle-btn,
+.boton-notificaciones, html.dark .boton-notificaciones,
+.usuario-topbar-chip, html.dark .usuario-topbar-chip {
+  background: var(--surface-base) !important;
+  border: 1px solid var(--glass-borde) !important;
+  box-shadow: var(--glass-brillo), 0 6px 16px -12px rgba(15, 61, 27, 0.35) !important;
+  color: var(--text-primary) !important;
+  border-radius: 999px !important;
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+.boton-menu:hover, .theme-toggle-btn:hover, .boton-notificaciones:hover, .usuario-topbar-chip:hover { background: var(--surface-raised) !important; }
+
+/* Menú de usuario, notificaciones y menús emergentes */
+.dm-menu-usuario,
+.notificaciones-dropdown,
+html.dark .notificaciones-dropdown {
+  background: var(--glass-solido) !important;
+  border: 1px solid var(--glass-borde) !important;
+  box-shadow: var(--glass-brillo), var(--shadow-lg) !important;
+  border-radius: 20px !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+}
+.dm-menu-usuario button { border-radius: 12px; }
+
+/* ─── Menú lateral ─────────────────────────────────────────────────── */
+.menu-lateral,
+html.dark .menu-lateral {
+  background: var(--glass-solido) !important;
+  border-right: 1px solid var(--glass-borde) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+}
+.menu-marca { border-bottom-color: var(--border-subtle); }
+.menu-logo-chip {
+  width: 44px; height: 44px; border-radius: 14px;
+  background: #fff !important;
+  border: 1px solid rgba(16, 61, 32, 0.08) !important;
+  box-shadow: 0 8px 18px -10px rgba(15, 61, 27, 0.5);
+  overflow: hidden;
+}
+.menu-logo.dm-isotipo { width: 44px; height: 44px; max-height: none; border-radius: 13px; box-shadow: none; }
+.menu-marca-texto strong { font-weight: 780; letter-spacing: -0.02em; }
+.menu-item, html.dark .menu-item { border-radius: 12px; height: 42px; min-height: 42px; }
+.menu-item.activo {
+  background: var(--sidebar-active-bg) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+html.dark .menu-item.activo { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.menu-item.activo::before { left: -12px; background: linear-gradient(180deg, #e8bd2c, #f2cf5a); }
+.menu-pie { background: transparent !important; border-top-color: var(--border-subtle); }
+.menu-perfil { background: var(--surface-base) !important; border: 1px solid var(--glass-borde) !important; border-radius: 16px !important; box-shadow: var(--glass-brillo); }
+.menu-item-salir, html.dark .menu-item-salir { border-radius: 14px !important; }
+.fondo-menu { background: rgba(6, 22, 11, 0.32) !important; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+
+/* Escritorio: menú lateral flotante con esquinas redondeadas */
+@media (min-width: 1024px) {
+  :root { --sidebar-w: 264px; }
+  .menu-lateral, html.dark .menu-lateral {
+    top: 12px !important;
+    left: 12px !important;
+    bottom: 12px !important;
+    height: calc(100dvh - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    border: 1px solid var(--glass-borde) !important;
+    border-radius: 24px !important;
+    box-shadow: var(--glass-brillo), var(--shadow-md) !important;
+  }
+  .barra-superior { left: calc(var(--sidebar-w) + 24px) !important; padding-left: 12px !important; border-bottom: 0 !important; }
+  .contenido-principal { margin-left: calc(var(--sidebar-w) + 24px) !important; padding: 24px 32px 40px 12px !important; }
+}
+
+/* ─── Barra inferior flotante (móvil / tablet) ─────────────────────── */
+@media (max-width: 900px) {
+  .contenido-principal { padding-bottom: calc(var(--bottom-nav-height) + 34px + var(--safe-bottom)) !important; }
+  .bottom-navigation-bar,
+  html.dark .bottom-navigation-bar {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(10px + var(--safe-bottom)) !important;
+    padding: 6px !important;
+    border-radius: 28px !important;
+    border: 1px solid var(--glass-borde) !important;
+    background: color-mix(in srgb, var(--glass-solido) 88%, transparent) !important;
+    box-shadow: var(--glass-brillo), 0 18px 40px -16px rgba(10, 40, 18, 0.45) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+    backdrop-filter: blur(28px) saturate(190%) !important;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .bottom-nav-container { max-width: none !important; justify-content: space-between !important; gap: 2px; }
+  .bottom-nav-item {
+    flex: 1 1 0;
+    min-width: 0 !important;
+    min-height: 52px !important;
+    padding: 4px 2px !important;
+    border-radius: 22px !important;
+    color: var(--text-muted) !important;
+    isolation: isolate;
+  }
+  .bottom-nav-item.activo { color: var(--brand-text) !important; }
+  .bottom-nav-pastilla {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 22px;
+    background: var(--brand-soft);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+  html.dark .bottom-nav-pastilla { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+  .bottom-nav-label { font-size: 0.66rem !important; font-weight: 650 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .toast { bottom: calc(var(--bottom-nav-height) + 24px + var(--safe-bottom)) !important; }
+}
+
+/* ─── Botones ──────────────────────────────────────────────────────── */
+button { border-radius: var(--radius); }
+.dm-app button:not(.ghost):not(.dm-icon-btn):not(.dm-enlace):not(.menu-item):not(.bottom-nav-item):not(.dm-kpi):not([role='tab']):not(.boton-menu):not(.theme-toggle-btn):not(.boton-notificaciones):not(.usuario-topbar-chip):not(.menu-perfil):not(.danger) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0));
+}
+button.ghost, html.dark button.ghost {
+  background: var(--surface-base);
+  border: 1px solid var(--glass-borde);
+  box-shadow: var(--glass-brillo);
+}
+button.ghost:hover, html.dark button.ghost:hover { background: var(--surface-raised); border-color: var(--border-strong); }
+
+/* Control segmentado tipo iOS */
+.dm-segmentado {
+  padding: 4px !important;
+  border-radius: 14px !important;
+  background: var(--surface-sunken) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+.dm-segmentado button { border-radius: 10px !important; height: 32px; }
+.dm-segmentado button.activo,
+html.dark .dm-segmentado button.activo {
+  background: var(--surface-raised) !important;
+  color: var(--brand-text) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 12px -6px rgba(15, 61, 27, 0.35) !important;
+}
+html.dark .dm-segmentado button.activo { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px -6px rgba(0, 0, 0, 0.6) !important; }
+
+/* ─── Formularios ──────────────────────────────────────────────────── */
+input, select, textarea,
+html.dark input, html.dark select, html.dark textarea {
+  background: color-mix(in srgb, var(--surface-raised) 80%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+}
+html.dark input, html.dark select, html.dark textarea { background: rgba(0, 0, 0, 0.2); border-color: var(--border-subtle); }
+input:focus, select:focus, textarea:focus { background: var(--surface-raised); }
+input[readonly], input:disabled { background: var(--surface-sunken) !important; }
+
+/* ─── Chips ────────────────────────────────────────────────────────── */
+.dm-chip { padding: 3px 10px; }
+
+/* ─── Modales y paneles laterales ──────────────────────────────────── */
+.overlay-modal { background: rgba(6, 22, 11, 0.36) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.modal, html.dark .modal,
+.modal-biometria-prompt, html.dark .modal-biometria-prompt,
+.modal-perfil-usuario, html.dark .modal-perfil-usuario {
+  background: var(--glass-solido) !important;
+  border: 1px solid var(--glass-borde) !important;
+  box-shadow: var(--glass-brillo), var(--shadow-lg) !important;
+  border-radius: 24px !important;
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+}
+@media (max-width: 520px) {
+  .modal, html.dark .modal { border-radius: 26px 26px 0 0 !important; }
+}
+.dm-drawer-fondo { background: rgba(6, 22, 11, 0.32) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.dm-drawer {
+  background: color-mix(in srgb, var(--surface-app) 86%, transparent) !important;
+  border-left: 1px solid var(--glass-borde) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+}
+.dm-drawer-cabecera, .dm-drawer-pie { background: transparent !important; }
+
+.toast-ok { background: rgba(15, 61, 27, 0.92) !important; border-left: 0 !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 16px !important; }
+.toast-error { background: rgba(143, 29, 20, 0.92) !important; border-radius: 16px !important; }
+
+/* ─── Tablas sobre vidrio ──────────────────────────────────────────── */
+.responsive-table thead th, html.dark .responsive-table thead th { background: var(--surface-sunken) !important; }
+.tabla-wrap { border-radius: 16px; }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --surface-base: #ffffff; --glass-solido: #ffffff; }
+  html.dark { --surface-base: #13241a; --glass-solido: #0f1e15; }
+}
+
+/* ==============================================================================
+   Correcciones de diseño móvil (detectadas con capturas a 360 / 390 px)
+   ============================================================================== */
+
+/* 1. Iniciales del avatar del encabezado salían grises sobre verde (regla genérica de span) */
+.usuario-topbar-chip .dm-avatar-inner span,
+.menu-perfil .dm-avatar-inner span { color: #fff !important; font-size: inherit; }
+
+/* 2. Selector de período: la regla general lo partía en dos filas en móvil */
+@media (max-width: 640px) {
+  .dm-segmentado {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    width: 100%;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+  }
+  .dm-segmentado::-webkit-scrollbar { display: none; }
+  .dm-segmentado button { flex: 1 0 auto !important; scroll-snap-align: start; }
+}
+.dm-segmentado button:not(.activo),
+html.dark .dm-segmentado button:not(.activo) { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+
+/* 3. Productores: el buscador ocupaba una caja vacía de ~280 px de alto (flex-basis en columna) */
+.panel-filtros-productor {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end !important;
+  gap: 12px !important;
+  padding: 14px !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--surface-base) !important;
+  border: 1px solid var(--glass-borde) !important;
+  box-shadow: var(--glass-brillo), var(--shadow-xs) !important;
+}
+.panel-filtros-productor .barra-busqueda,
+html.dark .panel-filtros-productor .barra-busqueda {
+  flex: none !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.panel-filtros-productor .barra-busqueda input { width: 100%; height: 44px; }
+.filtros-grid-productor { flex-wrap: nowrap !important; }
+@media (max-width: 760px) {
+  .panel-filtros-productor { grid-template-columns: minmax(0, 1fr); }
+  .filtros-grid-productor { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px !important; }
+  .filtros-grid-productor > label { min-width: 0 !important; }
+  .filtros-grid-productor select { width: 100%; }
+  .btn-nuevo-productor { grid-column: 1 / -1; width: 100%; justify-content: center; height: 46px !important; border-radius: 14px !important; }
+}
+.ficha-cuenta strong { color: var(--text-primary); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* 4. Tablas convertidas en tarjetas: los textos largos se salían de la tarjeta */
+@media (max-width: 720px) {
+  .dm-tabla tr, .responsive-table:not(.tabla-general-ejecutiva) tr {
+    background: var(--surface-base) !important;
+    border: 1px solid var(--glass-borde) !important;
+    border-radius: 18px !important;
+    box-shadow: var(--glass-brillo), var(--shadow-xs);
+  }
+  .dm-tabla td, .responsive-table:not(.tabla-general-ejecutiva) td {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    max-width: 100%;
+  }
+}
+
+/* 5. Filtros (historial, auditoría, etc.): una columna completa en móvil */
+@media (max-width: 640px) {
+  .dm-barra-filtros { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .dm-barra-filtros > * { width: 100%; max-width: none !important; min-width: 0 !important; flex: none !important; }
+  .dm-barra-filtros select, .dm-barra-filtros input { width: 100%; }
+}
+
+/* ==============================================================================
+   Cuentas bancarias
+   ============================================================================== */
+.dm-cuentas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dm-cuenta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-borde);
+  box-shadow: var(--glass-brillo);
+}
+html.dark .dm-cuenta { background: rgba(255, 255, 255, 0.035); }
+.dm-cuenta-datos { display: grid; min-width: 0; line-height: 1.25; }
+.dm-cuenta-datos strong { font-size: 0.92rem; font-weight: 680; }
+.dm-cuenta-codigo { font-size: 0.75rem; color: var(--text-muted); }
+.dm-cuenta-numero { display: grid; min-width: 0; line-height: 1.25; }
+.dm-cuenta-numero small { font-size: 0.68rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+.dm-cuenta-valor {
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.dm-cuenta-falta { font-size: 0.86rem; font-weight: 600; color: var(--warning-text); }
+.dm-cuenta-acciones { display: flex; gap: 8px; justify-content: flex-end; }
+.dm-cuenta-boton { height: 38px; padding: 0 14px; gap: 6px; border-radius: 12px !important; font-size: 0.82rem; }
+.dm-cuenta-vacia { border-style: dashed; }
+@media (max-width: 760px) {
+  .dm-cuenta { grid-template-columns: auto minmax(0, 1fr); row-gap: 10px; }
+  .dm-cuenta-numero { grid-column: 1 / -1; padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken); }
+  .dm-cuenta-acciones { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .dm-cuenta-boton { justify-content: center; height: 42px; }
+}
+
+/* Formulario del productor: grupo "Datos de pago" */
+.dm-grupo-pago {
+  margin: 4px 0;
+  padding: 12px 14px 12px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--brand) 26%, transparent);
+  background: linear-gradient(160deg, rgba(47, 145, 57, 0.08), rgba(232, 189, 44, 0.06));
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.dm-grupo-pago legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand-text);
+}
+.dm-grupo-pago input { font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace; letter-spacing: 0.02em; }
+.dm-grupo-pago small { font-size: 0.74rem; color: var(--text-muted); }
+.dm-cuentas .dm-ministats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dm-cuenta-acciones .dm-cuenta-boton.ghost { background: var(--brand-soft) !important; color: var(--brand-text) !important; border-color: color-mix(in srgb, var(--brand) 22%, transparent) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5) !important; }
+html.dark .dm-cuenta-acciones .dm-cuenta-boton.ghost { box-shadow: none !important; }
+@media (max-width: 720px) {
+  .responsive-table:not(.tabla-general-ejecutiva) tbody tr td,
+  .responsive-table:not(.tabla-general-ejecutiva) tbody tr:hover td,
+  .responsive-table:not(.tabla-general-ejecutiva) tbody tr:nth-child(even) td,
+  html.dark .responsive-table:not(.tabla-general-ejecutiva) tbody tr td { background: transparent !important; }
+}
+
+/* ─── Formularios en modal ─────────────────────────────────────────── */
+.modal, html.dark .modal { --glass-solido: rgba(255, 255, 255, 0.94); }
+html.dark .modal { --glass-solido: rgba(13, 28, 18, 0.95); }
+.modal-form .dm-grupo-pago,
+.modal-form .acciones-linea { grid-column: 1 / -1; }
+.modal .acciones-linea { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 640px) {
+  .modal .acciones-linea { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .modal .acciones-linea > button { width: 100%; height: 46px !important; min-height: 46px; justify-content: center; border-radius: 14px; padding: 0 12px; }
+}
+
+/* Carga de foto (componente heredado con colores fijos) sobre vidrio */
+.dm-photo-hero-card { background: var(--surface-sunken) !important; border-color: var(--border-subtle) !important; border-radius: 18px !important; }
+.dm-upload-option-card { background: var(--surface-raised) !important; border-color: var(--border-subtle) !important; }
+html.dark .dm-photo-hero-card .bg-white, html.dark .dm-upload-option-card .bg-white { background: var(--surface-raised) !important; }
+html.dark .dm-photo-hero-card { color: var(--text-secondary); }
+
+/* ==============================================================================
+   Configuración → Apariencia (misma estructura que REGA)
+   ============================================================================== */
+.dm-apariencia { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1200px) { .dm-apariencia { grid-template-columns: minmax(0, 1fr) 420px; } .dm-ap-lateral { position: sticky; top: calc(var(--topbar-height) + 20px); } }
+.dm-ap-lateral { display: grid; gap: 16px; }
+.dm-ap-grupo { border: 0; margin: 0 0 22px; padding: 0; min-width: 0; }
+.dm-ap-grupo legend, .dm-ap-titulo { margin: 0 0 10px; padding: 0; font-size: 0.92rem; font-weight: 680; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+.dm-ap-modos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dm-ap-modo, html.dark .dm-ap-modo {
+  height: auto; min-height: 84px; flex-direction: column; justify-content: center; gap: 8px;
+  border-radius: 16px; font-size: 0.92rem; font-weight: 600;
+  background: var(--surface-raised) !important; color: var(--text-secondary) !important;
+  border: 1px solid var(--border-subtle) !important; box-shadow: var(--glass-brillo) !important;
+  background-image: none !important;
+}
+.dm-ap-modo:hover { background: var(--surface-hover) !important; }
+.dm-ap-modo.activo { background: var(--brand-soft) !important; color: var(--brand-text) !important; border-color: var(--brand) !important; box-shadow: 0 0 0 1px var(--brand) inset !important; }
+
+.dm-ap-colores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
+@media (min-width: 560px) { .dm-ap-colores { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.dm-ap-color, html.dark .dm-ap-color {
+  height: auto; padding: 4px 0; flex-direction: column; gap: 6px; border-radius: 12px;
+  background: transparent !important; background-image: none !important; color: var(--text-muted) !important; box-shadow: none !important; border: 0 !important;
+  font-size: 0.78rem; font-weight: 550;
+}
+.dm-ap-color:hover { background: var(--surface-hover) !important; }
+.dm-ap-muestra {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 0 1px var(--border-strong), 0 6px 14px -8px rgba(0, 0, 0, 0.4);
+}
+.dm-ap-color.activo .dm-ap-muestra { box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--brand), 0 6px 14px -8px rgba(0, 0, 0, 0.4); }
+.dm-ap-color.activo { color: var(--text-primary) !important; font-weight: 680; }
+.dm-ap-nombre { text-align: center; line-height: 1.2; }
+
+.dm-ap-personalizado { display: flex; align-items: flex-start; gap: 12px; }
+.dm-ap-personalizado input[type='color'] { width: 64px; height: 46px; padding: 4px; border-radius: 12px; cursor: pointer; flex: 0 0 auto; }
+.dm-ap-hex { display: grid; gap: 4px; width: 180px; }
+.dm-ap-hex input { height: 46px; font-family: ui-monospace, 'SF Mono', Consolas, monospace; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.dm-ap-acciones { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 18px; border-top: 1px solid var(--border-subtle); }
+.dm-ap-acciones button { height: 44px; padding: 0 18px; border-radius: 14px; gap: 6px; }
+.dm-ap-restablecer { margin-left: auto; }
+@media (max-width: 520px) { .dm-ap-acciones { display: grid; grid-template-columns: 1fr 1fr; } .dm-ap-acciones button:first-child { grid-column: 1 / -1; } .dm-ap-restablecer { margin-left: 0; } }
+
+/* Mini DeereMax de vista previa: no depende del tema activo de la página */
+.dm-ap-preview {
+  --p-fondo: #f2f6ee; --p-sup: #ffffff; --p-borde: rgba(22, 70, 34, 0.1); --p-tinta: #0f1f13; --p-tenue: #66786b; --p-menu: rgba(255, 255, 255, 0.7);
+  display: grid; grid-template-columns: 128px minmax(0, 1fr); overflow: hidden;
+  border-radius: 18px; border: 1px solid var(--p-borde); color: var(--p-tinta);
+  background: radial-gradient(70% 60% at 0% 0%, var(--brillo-1, rgba(125, 189, 78, 0.32)), transparent 70%), var(--p-fondo);
+  font-size: 12px;
+}
+.dm-ap-preview.oscuro { --p-fondo: #0a1a10; --p-sup: rgba(255, 255, 255, 0.06); --p-borde: rgba(255, 255, 255, 0.1); --p-tinta: #ecf3ec; --p-tenue: #93a597; --p-menu: rgba(0, 0, 0, 0.25); }
+.dm-ap-preview-menu { padding: 10px 8px; background: var(--p-menu); border-right: 1px solid var(--p-borde); display: grid; align-content: start; gap: 3px; }
+.dm-ap-preview-marca { display: flex; align-items: center; gap: 6px; padding: 2px 4px 10px; font-size: 13px; }
+.dm-ap-preview-marca .dm-isotipo { width: 22px; height: 22px; border-radius: 6px; }
+.dm-ap-preview-item { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px; border-radius: 9px; color: var(--p-tenue); }
+.dm-ap-preview-item.activo { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); font-weight: 650; }
+.dm-ap-preview.oscuro .dm-ap-preview-item.activo { color: var(--p-tinta); }
+.dm-ap-preview-cuerpo { padding: 10px; display: grid; gap: 9px; align-content: start; }
+.dm-ap-preview-kpi { padding: 10px; border-radius: 14px; background: var(--p-sup); border: 1px solid var(--p-borde); }
+.dm-ap-preview-kpi small { color: var(--p-tenue); }
+.dm-ap-preview-kpi strong { display: block; font-size: 17px; color: var(--brand-text); letter-spacing: -0.02em; }
+.dm-ap-preview-kpi em { font-style: normal; font-size: 11px; color: var(--p-tenue); font-weight: 500; }
+.dm-ap-preview-barras { margin-top: 6px; height: 46px; display: flex; align-items: flex-end; gap: 5px; }
+.dm-ap-preview-barras span { flex: 1; border-radius: 4px 4px 1px 1px; }
+.dm-ap-preview-botones { display: flex; gap: 6px; flex-wrap: wrap; }
+.dm-ap-preview-botones span { padding: 6px 11px; border-radius: 9px; font-weight: 600; }
+.dm-ap-preview-botones .primario { background: var(--brand); color: #fff; }
+.dm-ap-preview-botones .secundario { background: var(--p-sup); border: 1px solid var(--p-borde); }
+.dm-ap-preview-campo { padding: 6px 10px; border-radius: 9px; border: 2px solid var(--brand); background: var(--p-sup); }
+.dm-ap-preview-chips { display: flex; gap: 5px; }
+.dm-ap-preview-chips span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 99px; background: var(--brand-soft); color: var(--brand-text); font-weight: 650; font-size: 11px; }
+.dm-ap-nota { display: flex; gap: 14px; align-items: center; }
+.dm-ap-nota .dm-isotipo { width: 52px; height: 52px; flex: 0 0 auto; border-radius: 14px; }
+.dm-ap-nota p { margin: 0; font-size: 0.84rem; color: var(--text-muted); line-height: 1.5; }
+/* El selector desplazable no debe ensanchar la cabecera del dashboard */
+.dm-dash-cabecera > *, .dm-dash-controles { min-width: 0; max-width: 100%; }
+@media (max-width: 640px) { .dm-dash-cabecera { display: grid; grid-template-columns: minmax(0, 1fr); } .dm-segmentado { min-width: 0; max-width: 100%; } }

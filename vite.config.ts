@@ -14,6 +14,7 @@ export default defineConfig({
         'favicon.png',
         'apple-touch-icon.png',
         'logoDeereMax.jpeg',
+        'logo-deeremax.png',
       ],
       manifest: {
         name: 'DeereMax',

@@ -15,10 +15,8 @@ ESCENAS = [
     # nombre, rol, ancho, alto, tema, navidad, movil, acciones
     ('login-claro', None, 1366, 768, 'light', None, False, []),
     ('login-oscuro-movil', None, 390, 844, 'dark', None, True, []),
-    ('login-navidad', None, 1366, 768, 'light', True, False, []),
     ('dash-admin-claro', 'Super Admin', 1440, 900, 'light', None, False, []),
     ('dash-admin-oscuro', 'Super Admin', 1440, 900, 'dark', None, False, []),
-    ('dash-admin-navidad', 'Super Admin', 1440, 900, 'light', True, False, []),
     ('dash-supervisor', 'Supervisor', 1366, 768, 'light', None, False, []),
     ('dash-operador-movil-360', 'Operador', 360, 800, 'light', None, True, []),
     ('dash-admin-oscuro-movil-412', 'Super Admin', 412, 915, 'dark', None, True, []),

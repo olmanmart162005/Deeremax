@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { KeyRound, LogOut, ShieldAlert } from 'lucide-react'
+import { KeyRound, Loader2, LogOut, ShieldAlert } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { Logo } from '../Logo'
+import { AccesoOndas } from './AccesoOndas'
 
 /** Se muestra tras abrir el enlace de recuperación (evento PASSWORD_RECOVERY de Supabase). */
 export function PantallaNuevaContrasena({ onCompletado }: { onCompletado: () => void }) {
@@ -24,34 +24,31 @@ export function PantallaNuevaContrasena({ onCompletado }: { onCompletado: () => 
   }
 
   return (
-    <div className="login-page login-premium">
-      <main className="login-card" aria-labelledby="titulo-nueva-clave">
-        <div className="login-logo-shell">
-          <Logo className="brand-logo" alt="DeereMax" />
+    <AccesoOndas
+      etiqueta="Crear nueva contraseña"
+      titulos={{ login: { titulo: <>Nueva<br />contraseña</>, subtitulo: 'Mínimo 10 caracteres, con letras y números.' } }}
+    >
+      <form className="login-form dml-panel" onSubmit={onSubmit}>
+        <div className="dml-campo">
+          <label htmlFor="dml-nueva" className="dml-etiqueta">Nueva contraseña</label>
+          <div className="dml-input-caja">
+            <KeyRound size={18} aria-hidden="true" />
+            <input id="dml-nueva" className="dml-input" type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128} />
+          </div>
         </div>
-        <h1 id="titulo-nueva-clave" className="login-titulo">Crear nueva contraseña</h1>
-        <form className="login-form" onSubmit={onSubmit}>
-          <label>
-            Nueva contraseña
-            <div className="field-shell">
-              <KeyRound size={17} aria-hidden="true" />
-              <input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128} />
-            </div>
-          </label>
-          <label>
-            Confirmar contraseña
-            <div className="field-shell">
-              <KeyRound size={17} aria-hidden="true" />
-              <input type="password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128} />
-            </div>
-          </label>
-          <div role="alert" className="login-alerta">{error ? <span className="error-text">{error}</span> : null}</div>
-          <button type="submit" disabled={guardando} className="login-submit">
-            {guardando ? 'Guardando…' : 'Guardar contraseña'}
-          </button>
-        </form>
-      </main>
-    </div>
+        <div className="dml-campo">
+          <label htmlFor="dml-confirmar" className="dml-etiqueta">Confirmar contraseña</label>
+          <div className="dml-input-caja">
+            <KeyRound size={18} aria-hidden="true" />
+            <input id="dml-confirmar" className="dml-input" type="password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128} />
+          </div>
+        </div>
+        <div role="alert" className="dml-alerta">{error ? <span className="error-text">{error}</span> : null}</div>
+        <button type="submit" disabled={guardando} className="dml-boton login-submit">
+          {guardando ? <><Loader2 size={18} className="dml-giro" aria-hidden="true" /> Guardando…</> : 'Guardar contraseña'}
+        </button>
+      </form>
+    </AccesoOndas>
   )
 }
 
@@ -66,25 +63,28 @@ export function PantallaAccesoPendiente({
   onCerrarSesion: () => void
 }) {
   return (
-    <div className="login-page login-premium">
-      <main className="login-card" aria-labelledby="titulo-pendiente">
-        <div className="login-logo-shell">
-          <Logo className="brand-logo" alt="DeereMax" />
+    <AccesoOndas
+      etiqueta={inactivo ? 'Cuenta desactivada' : 'Acceso pendiente'}
+      titulos={{
+        login: inactivo
+          ? { titulo: <>Cuenta<br />desactivada</>, subtitulo: 'Un administrador desactivó este acceso.' }
+          : { titulo: <>Acceso<br />pendiente</>, subtitulo: 'Tu cuenta aún no tiene un rol asignado.' },
+      }}
+    >
+      <div className="dml-panel">
+        <div className="dml-aviso">
+          <span className="dml-aviso-icono"><ShieldAlert size={22} aria-hidden="true" /></span>
+          <p>
+            {inactivo
+              ? 'Si crees que es un error, comunícate con el administrador de DeereMax.'
+              : 'El Super Admin debe autorizarla desde Gestión de Usuarios. Cuando lo haga, vuelve a entrar.'}
+          </p>
         </div>
-        <ShieldAlert size={36} className="mx-auto text-amber-600" aria-hidden="true" />
-        <h1 id="titulo-pendiente" className="login-titulo">
-          {inactivo ? 'Cuenta desactivada' : 'Acceso pendiente de autorización'}
-        </h1>
-        <p className="login-ayuda">
-          {inactivo
-            ? 'Tu cuenta fue desactivada por el administrador. Si crees que es un error, comunícate con él.'
-            : 'Tu cuenta existe, pero aún no tiene un rol asignado. El Super Admin debe autorizarla desde Gestión de Usuarios.'}
-        </p>
-        <p className="login-ayuda"><strong>{email}</strong></p>
-        <button type="button" className="login-submit" onClick={onCerrarSesion}>
+        <p className="dml-correo-sesion">{email}</p>
+        <button type="button" className="dml-boton login-submit" onClick={onCerrarSesion}>
           <LogOut size={17} aria-hidden="true" /> Cerrar sesión
         </button>
-      </main>
-    </div>
+      </div>
+    </AccesoOndas>
   )
 }

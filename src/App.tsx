@@ -21,6 +21,7 @@ import {
   Eye,
   FolderOpen,
   Home,
+  Landmark,
   LayoutDashboard,
   History,
   LockKeyhole,
@@ -61,11 +62,12 @@ import {
 } from './services/exporters'
 import { PantallaLogin } from './components/auth/PantallaLogin'
 import { PantallaAccesoPendiente, PantallaNuevaContrasena } from './components/auth/PantallasAcceso'
-import { NevadaSutil } from './components/navidad/NevadaSutil'
+import { IsotipoDeereMax } from './components/auth/MarcaDeereMax'
 import { HistorialReportes } from './components/vistas/HistorialReportes'
 import { VistaReportes } from './components/reportes/VistaReportes'
 import { Configuracion } from './components/vistas/Configuracion'
-import { fechaEnHonduras, usePreferenciaNieve, useTemporadaNavidad } from './lib/temporada'
+import { CuentasBancarias } from './components/vistas/CuentasBancarias'
+import { fechaEnHonduras } from './lib/temporada'
 import {
   normalizarEventoAuditoria,
   registrarEventoAuditoria,
@@ -79,7 +81,6 @@ import {
 } from './services/permisos'
 import { passkeysDisponibles } from './services/passkeys'
 import { ReporteEmpaque } from './components/ReporteEmpaque'
-import { Logo } from './components/Logo'
 import { Avatar } from './components/Avatar'
 import { ImageUploadField } from './components/ImageUploadField'
 import { ModalPerfilUsuario } from './components/ModalPerfilUsuario'
@@ -118,6 +119,7 @@ type Vista =
   | 'perfil'
   | 'historial'
   | 'configuracion'
+  | 'cuentas'
 
 type Toast = { kind: 'success' | 'error'; text: string }
 type FiltroEstadoProductor = 'todos' | 'activos' | 'inactivos'
@@ -173,6 +175,7 @@ const META_VISTA: Record<Vista, { modulo: string; breadcrumb: string; cargo: str
   perfil: { modulo: 'Mi Perfil de Usuario', breadcrumb: 'Inicio / Perfil', cargo: 'Cuenta' },
   historial: { modulo: 'Historial de capturas', breadcrumb: 'Análisis / Historial', cargo: 'Análisis' },
   configuracion: { modulo: 'Configuración', breadcrumb: 'Administración / Configuración', cargo: 'Cuenta' },
+  cuentas: { modulo: 'Cuentas bancarias', breadcrumb: 'Operaciones / Cuentas', cargo: 'Pagos' },
 }
 
 const formatoFechaLarga = (date: Date) => {
@@ -357,8 +360,6 @@ function CargandoVista() {
 
 function App() {
   const queryClient = useQueryClient()
-  const navidad = useTemporadaNavidad()
-  const [nieveActivada] = usePreferenciaNieve()
   const [splashCompletado, setSplashCompletado] = useState(false)
   const [sesion, setSesion] = useState<Session | null>(null)
   const [sesionCargada, setSesionCargada] = useState(false)
@@ -1662,9 +1663,9 @@ function App() {
 
   const estadoPreview = infoRendimiento(preview.rendimientoA, preview.rendimientoH)
 
-  // 1. Splash inicial (variante navideña en diciembre 2026)
+  // 1. Splash inicial
   if (!splashCompletado || !sesionCargada) {
-    return <SplashScreen navidad={navidad} onFinish={() => setSplashCompletado(true)} />
+    return <SplashScreen onFinish={() => setSplashCompletado(true)} />
   }
 
   // 2. Enlace de recuperación de contraseña
@@ -1688,10 +1689,7 @@ function App() {
   // 3. Sin sesión autenticada en Supabase -> login (no existen accesos alternativos)
   if (!usuarioActivo) {
     return (
-      <>
-        {navidad && nieveActivada && <NevadaSutil />}
-        <PantallaLogin navidad={navidad} mensajeInicial={mensajeLogin} />
-      </>
+      <PantallaLogin mensajeInicial={mensajeLogin} />
     )
   }
 
@@ -1744,6 +1742,7 @@ function App() {
       titulo: 'Operaciones',
       items: [
         { vista: 'productores', texto: 'Productores', icono: Users },
+        { vista: 'cuentas', texto: 'Cuentas bancarias', icono: Landmark },
         ...(permisos.canEditReports ? [{ vista: 'captura' as Vista, texto: 'Captura semanal', icono: ClipboardList }] : []),
       ],
     },
@@ -1769,9 +1768,7 @@ function App() {
   return (
     <div className={`dm-app ${menuAbierto ? 'menu-abierto' : ''}`}>
       <a href="#contenido-principal" className="skip-link">Saltar al contenido</a>
-      {navidad && nieveActivada && vista === 'inicio' && <NevadaSutil />}
       <header className="barra-superior print-hidden">
-        {navidad && <span className="guirnalda-navidad" aria-hidden="true" />}
         <button
           className="boton-menu"
           onClick={() => setMenuAbierto((v) => !v)}
@@ -1783,7 +1780,7 @@ function App() {
         </button>
 
         <div className="marca-top">
-          <Logo alt="DeereMax" className="marca-top-logo" />
+          <IsotipoDeereMax className="marca-top-logo" />
           <div className="marca-top-texto">
             <p className="ruta-top">{metaVista.breadcrumb}</p>
             <h1>{metaVista.modulo}</h1>
@@ -1848,7 +1845,7 @@ function App() {
 
       <aside id="menu-lateral" className={`menu-lateral ${menuAbierto ? 'abierto' : ''} print-hidden`} aria-label="Menú principal">
         <div className="menu-marca">
-          <span className="menu-logo-chip"><Logo alt="DeereMax" className="menu-logo" /></span>
+          <span className="menu-logo-chip"><IsotipoDeereMax className="menu-logo" /></span>
           <div className="menu-marca-texto">
             <strong>DeereMax</strong>
             <small>Gestión de producción</small>
@@ -1909,7 +1906,6 @@ function App() {
               usuarioNombre={usuarioNombre}
               usuarioId={usuarioActivo.id}
               rol={rolUsuario}
-              navidad={navidad}
               puedeEditar={permisos.canEditReports}
               puedeVerAuditoriaCompleta={permisos.canViewAudit}
               esSuperAdmin={esSuperAdmin}
@@ -1939,6 +1935,19 @@ function App() {
 
         {vista === 'configuracion' && <Configuracion onGuardado={notificarExito} />}
 
+        {vista === 'cuentas' && (
+          <CuentasBancarias
+            productores={qProductores.data ?? []}
+            cargando={qProductores.isPending}
+            puedeEditar={permisos.canEditProducers}
+            onEditar={(p) => {
+              abrirEdicionProductor(p)
+              window.setTimeout(() => document.getElementById('campo-cuenta-bancaria')?.focus(), 250)
+            }}
+            onNotificar={notificarExito}
+          />
+        )}
+
         {/* VISTA: OPERACIONES / PRODUCTORES */}
         {vista === 'productores' && (
           <section className="seccion-vista">
@@ -1946,7 +1955,7 @@ function App() {
               <div className="barra-busqueda flex-1">
                 <input
                   type="search"
-                  placeholder="Buscar por nombre, código, finca o sector…"
+                  placeholder="Buscar por nombre, código, cuenta o sector…"
                   aria-label="Buscar productores"
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
@@ -1985,7 +1994,7 @@ function App() {
                       setModalProductorAbierto(true)
                     }}
                   >
-                    <Plus size={16} /> Nuevo
+                    <Plus size={16} /> Nuevo productor
                   </button>
                 )}
               </div>
@@ -2083,7 +2092,7 @@ function App() {
                       </div>
                     </div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white mt-2">{item.nombre}</h3>
-                    <p className="text-xs text-slate-500">N° Cuenta / Finca: {item.finca || 'N/A'}</p>
+                    <p className="text-xs text-slate-500 ficha-cuenta">Cuenta bancaria: <strong>{item.finca || 'Sin registrar'}</strong></p>
                     <p className="text-xs text-slate-500">Rendimiento promedio: {(resumen?.promedio ?? 0).toFixed(2)}</p>
                     <p className="text-xs text-slate-500">Último reporte: {resumen?.ultimaSemana ?? 'Sin registros'}</p>
 
@@ -2714,15 +2723,6 @@ function App() {
                 />
               </label>
               <label>
-                N° Cuenta / Finca
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={formProductor.finca}
-                  onChange={(e) => setFormProductor((prev) => ({ ...prev, finca: e.target.value }))}
-                />
-              </label>
-              <label>
                 Sector
                 <input
                   type="text"
@@ -2731,6 +2731,25 @@ function App() {
                   onChange={(e) => setFormProductor((prev) => ({ ...prev, sector: e.target.value }))}
                 />
               </label>
+              {/* Datos de pago: el número de cuenta vive en la columna existente `finca`. */}
+              <fieldset className="dm-grupo-pago">
+                <legend><Landmark size={15} aria-hidden="true" /> Datos de pago</legend>
+                <label htmlFor="campo-cuenta-bancaria">
+                  Número de cuenta bancaria
+                  <input
+                    id="campo-cuenta-bancaria"
+                    type="text"
+                    inputMode="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={120}
+                    placeholder="Ej. BAC 740123456 · Atlántida 1203-04567"
+                    value={formProductor.finca}
+                    onChange={(e) => setFormProductor((prev) => ({ ...prev, finca: e.target.value }))}
+                  />
+                </label>
+                <small>Cuenta a la que se le deposita al productor. Puedes incluir el banco.</small>
+              </fieldset>
               <label>
                 Observaciones
                 <textarea
