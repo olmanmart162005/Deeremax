@@ -1,9 +1,9 @@
 import { useEffect, type ComponentType } from 'react'
-import { Activity, ChevronRight, Crown, History, Landmark, LogOut, Settings, ShieldCheck, type LucideProps } from 'lucide-react'
+import { Activity, ChevronRight, ClipboardList, Crown, FileText, History, Landmark, LayoutDashboard, LogOut, Settings, ShieldCheck, Users, type LucideProps } from 'lucide-react'
 import { Avatar } from './Avatar'
 import { VERSION_APP } from '../lib/version'
 
-type Destino = 'cuentas' | 'historial' | 'auditoria' | 'usuarios' | 'seguridad' | 'configuracion' | 'productores'
+type Destino = 'inicio' | 'productores' | 'cuentas' | 'captura' | 'reportes' | 'historial' | 'auditoria' | 'usuarios' | 'seguridad' | 'configuracion'
 type Item = { vista: Destino; texto: string; icono: ComponentType<LucideProps>; color: string; visible?: boolean }
 
 /**
@@ -23,7 +23,7 @@ export function HojaMas({
   vistaActual,
   puedeVerAuditoria,
   puedeAdministrar,
-  esSupervisor,
+  puedeCapturar,
 }: {
   abierta: boolean
   onCerrar: () => void
@@ -37,7 +37,7 @@ export function HojaMas({
   vistaActual: string
   puedeVerAuditoria: boolean
   puedeAdministrar: boolean
-  esSupervisor: boolean
+  puedeCapturar: boolean
 }) {
   useEffect(() => {
     if (!abierta) return
@@ -51,17 +51,30 @@ export function HojaMas({
     }
   }, [abierta, onCerrar])
 
+  // Todo el menú vive aquí en móvil (el menú lateral solo se usa en escritorio).
   const grupos: Array<{ titulo: string; items: Item[] }> = [
+    {
+      titulo: 'General',
+      items: [{ vista: 'inicio', texto: 'Dashboard', icono: LayoutDashboard, color: '#1F7A2E' }],
+    },
     {
       titulo: 'Operaciones',
       items: [
+        { vista: 'productores', texto: 'Productores', icono: Users, color: '#30B0C7' },
         { vista: 'cuentas', texto: 'Cuentas bancarias', icono: Landmark, color: '#34C759' },
-        { vista: 'historial', texto: 'Historial de capturas', icono: History, color: '#FF9500' },
-        { vista: 'auditoria', texto: 'Auditoría', icono: Activity, color: '#5856D6', visible: puedeVerAuditoria && !esSupervisor },
+        { vista: 'captura', texto: 'Captura semanal', icono: ClipboardList, color: '#007AFF', visible: puedeCapturar },
       ],
     },
     {
-      titulo: 'Cuenta y sistema',
+      titulo: 'Análisis',
+      items: [
+        { vista: 'reportes', texto: 'Reportes ejecutivos', icono: FileText, color: '#AF52DE' },
+        { vista: 'historial', texto: 'Historial de capturas', icono: History, color: '#FF9500' },
+        { vista: 'auditoria', texto: 'Auditoría', icono: Activity, color: '#5856D6', visible: puedeVerAuditoria },
+      ],
+    },
+    {
+      titulo: 'Administración',
       items: [
         { vista: 'usuarios', texto: 'Usuarios y accesos', icono: Crown, color: '#FF2D55', visible: puedeAdministrar },
         { vista: 'seguridad', texto: 'Centro de seguridad', icono: ShieldCheck, color: '#2DB1FF' },

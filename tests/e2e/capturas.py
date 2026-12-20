@@ -24,7 +24,7 @@ ESCENAS = [
     ('drawer-productores-oscuro', 'Super Admin', 1440, 900, 'dark', None, False, ['kpi:Productores registrados']),
     ('drawer-rendimiento-movil', 'Super Admin', 390, 844, 'light', None, True, ['kpi:Rendimiento']),
     ('drawer-actividad', 'Supervisor', 1366, 768, 'dark', None, False, ['kpi:Actividad reciente']),
-    ('menu-movil-360', 'Super Admin', 360, 800, 'light', None, True, ['menu']),
+    ('hoja-mas-360', 'Super Admin', 360, 800, 'light', None, True, ['menu']),
     ('productores', 'Operador', 1366, 768, 'light', None, False, ['nav:Productores']),
     ('historial-movil', 'Supervisor', 390, 844, 'dark', None, True, ['menu', 'nav:Historial']),
     ('reportes', 'Super Admin', 1366, 768, 'light', None, False, ['nav:Reportes ejecutivos']),
@@ -44,13 +44,17 @@ with sync_playwright() as p:
         page.wait_for_timeout(2200)
         for a in acciones:
             if a == 'menu':
-                page.get_by_role('button', name='Abrir menú').first.click()
-                page.wait_for_timeout(400)
+                page.get_by_role('button', name='Más opciones').click()
+                page.wait_for_timeout(500)
             elif a.startswith('kpi:'):
                 page.locator('.dm-kpi', has_text=a[4:]).first.click()
                 page.wait_for_timeout(700)
             elif a.startswith('nav:'):
-                page.locator('#menu-lateral .menu-item', has_text=a[4:]).first.click()
+                hoja = page.get_by_role('dialog', name='Más opciones')
+                if hoja.is_visible():
+                    hoja.locator('.dm-ios-fila', has_text=a[4:]).first.click()
+                else:
+                    page.locator('#menu-lateral .menu-item', has_text=a[4:]).first.click()
                 page.wait_for_timeout(900)
         page.screenshot(path=os.path.join(salida, f'{nombre}.png'), full_page=False)
         if sim.errores:

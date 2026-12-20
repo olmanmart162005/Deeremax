@@ -61,9 +61,11 @@ def esperado_productor(nombre, semana=48):
 def ir_a_reportes(page, movil=False):
     page.wait_for_selector('.dm-dashboard', timeout=15000)
     if movil:
-        page.get_by_role('button', name='Abrir menú').first.click()
-        page.wait_for_timeout(350)
-    page.locator('#menu-lateral .menu-item', has_text='Reportes ejecutivos').click()
+        page.get_by_role('button', name='Más opciones').click()
+        page.wait_for_timeout(500)
+        page.get_by_role('dialog', name='Más opciones').get_by_role('button', name='Reportes ejecutivos').click()
+    else:
+        page.locator('#menu-lateral .menu-item', has_text='Reportes ejecutivos').click()
     page.wait_for_selector('.dm-reportes', timeout=10000)
     page.wait_for_timeout(500)
 

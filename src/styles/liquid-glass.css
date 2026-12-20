@@ -744,3 +744,9 @@ html.dark .dm-hoja-mas {
 html:not(.dark) .dm-hoja-mas button.dm-ios-salir { color: #e5302a; }
 .dm-hoja-mas-version { display: flex; align-items: center; justify-content: center; gap: 5px; margin: -6px 0 0; font-size: 0.74rem; color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) { .dm-hoja-mas, .dm-hoja-mas-fondo { transition: none; } }
+
+/* En móvil y tablet todo el menú está en la hoja "Más": sin botón de menú lateral */
+@media (max-width: 900px) {
+  .barra-superior .boton-menu { display: none !important; }
+  .menu-lateral, .fondo-menu { display: none !important; }
+}

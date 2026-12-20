@@ -264,9 +264,12 @@ for w, h, nombre in [(360, 800, 'Galaxy S20'), (390, 844, 'iPhone 14'), (412, 91
             esperar_app(page)
             sw = page.evaluate('document.documentElement.scrollWidth - window.innerWidth')
             assert sw <= 1, f'desborde horizontal {sw}px'
-            page.get_by_role('button', name='Abrir menú').first.click()
-            page.wait_for_timeout(450)
-            caja = page.locator('.menu-pie .menu-item-salir').bounding_box()
+            assert page.locator('.barra-superior .boton-menu').is_hidden(), 'en móvil no debe verse el menú lateral'
+            page.get_by_role('button', name='Más opciones').click()
+            page.wait_for_timeout(600)
+            page.locator('.dm-hoja-mas-cuerpo').evaluate('e => e.closest(".dm-hoja-mas").scrollTo(0, 99999)')
+            page.wait_for_timeout(200)
+            caja = page.locator('.dm-hoja-mas .dm-ios-salir').bounding_box()
             assert caja and caja['y'] >= 0 and caja['y'] + caja['height'] <= h, f'Cerrar sesión fuera de pantalla: {caja}'
             page.context.close()
     _crear()

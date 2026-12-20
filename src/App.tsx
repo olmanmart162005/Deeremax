@@ -2664,7 +2664,11 @@ function App() {
       <HojaMas
         abierta={hojaMasAbierta}
         onCerrar={cerrarHojaMas}
-        onIr={(v) => { setVista(v); setHojaMasAbierta(false) }}
+        onIr={(v) => {
+          if (v === 'captura') resetCaptura()
+          setVista(v)
+          setHojaMasAbierta(false)
+        }}
         onPerfil={() => { setHojaMasAbierta(false); setModalPerfilAbierto(true) }}
         onCerrarSesion={() => { setHojaMasAbierta(false); void cerrarSesionUsuario() }}
         nombre={usuarioNombre}
@@ -2674,7 +2678,7 @@ function App() {
         vistaActual={vista}
         puedeVerAuditoria={permisos.canViewAudit}
         puedeAdministrar={permisos.canManageUsers}
-        esSupervisor={esSupervisor}
+        puedeCapturar={permisos.canEditReports}
       />
 
       {/* Modal Prompt de Registro de Biometría tras primer login */}
