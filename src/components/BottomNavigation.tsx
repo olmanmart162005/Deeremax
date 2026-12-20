@@ -1,6 +1,6 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import { ClipboardList, FileText, Home, Menu, Plus, Users } from 'lucide-react'
+import { ClipboardList, Ellipsis, FileText, Home, Plus, Users } from 'lucide-react'
 
 type VistaNav = 'inicio' | 'productores' | 'captura' | 'reportes' | 'auditoria'
 
@@ -10,6 +10,8 @@ export interface BottomNavigationProps {
   onAbrirMenu: () => void
   esSupervisor?: boolean
   puedeVerAuditoria?: boolean
+  /** La pestaña Más se marca activa con la hoja abierta o en una vista que vive dentro de ella. */
+  masActivo?: boolean
 }
 
 /** Barra inferior flotante de vidrio (estilo iOS). Respeta el área segura inferior. */
@@ -19,6 +21,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   onAbrirMenu,
   esSupervisor,
   puedeVerAuditoria,
+  masActivo,
 }) => {
   const navItems: Array<{ id: VistaNav; label: string; icon: typeof Home }> = [
     { id: 'inicio', label: 'Inicio', icon: Home },
@@ -57,9 +60,23 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             </button>
           )
         })}
-        <button type="button" className="bottom-nav-item" onClick={onAbrirMenu} aria-label="Abrir menú completo">
+        <button
+          type="button"
+          className={`bottom-nav-item ${masActivo ? 'activo' : ''}`}
+          onClick={onAbrirMenu}
+          aria-label="Más opciones"
+          aria-haspopup="dialog"
+        >
+          {masActivo && (
+            <motion.span
+              className="bottom-nav-pastilla"
+              layoutId="bottomNavPastilla"
+              transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+              aria-hidden="true"
+            />
+          )}
           <div className="bottom-nav-icon-wrapper">
-            <Menu size={20} aria-hidden="true" />
+            <Ellipsis size={22} strokeWidth={masActivo ? 2.3 : 1.9} aria-hidden="true" />
           </div>
           <span className="bottom-nav-label">Más</span>
         </button>

@@ -64,6 +64,7 @@ import { PantallaLogin } from './components/auth/PantallaLogin'
 import { PantallaAccesoPendiente, PantallaNuevaContrasena } from './components/auth/PantallasAcceso'
 import { IsotipoDeereMax } from './components/auth/MarcaDeereMax'
 import { VERSION_APP } from './lib/version'
+import { HojaMas } from './components/HojaMas'
 import { HistorialReportes } from './components/vistas/HistorialReportes'
 import { VistaReportes } from './components/reportes/VistaReportes'
 import { Configuracion } from './components/vistas/Configuracion'
@@ -362,6 +363,8 @@ function CargandoVista() {
 function App() {
   const queryClient = useQueryClient()
   const [splashCompletado, setSplashCompletado] = useState(false)
+  const [hojaMasAbierta, setHojaMasAbierta] = useState(false)
+  const cerrarHojaMas = useCallback(() => setHojaMasAbierta(false), [])
   const [sesion, setSesion] = useState<Session | null>(null)
   const [sesionCargada, setSesionCargada] = useState(false)
   const [modoRecuperacion, setModoRecuperacion] = useState(false)
@@ -2652,9 +2655,26 @@ function App() {
       <BottomNavigation
         vistaActual={vista}
         onCambiarVista={(v) => setVista(v)}
-        onAbrirMenu={() => setMenuAbierto(true)}
+        onAbrirMenu={() => setHojaMasAbierta(true)}
         esSupervisor={esSupervisor}
         puedeVerAuditoria={permisos.canViewAudit}
+        masActivo={hojaMasAbierta || ['cuentas', 'historial', 'usuarios', 'seguridad', 'configuracion', ...(esSupervisor ? [] : ['auditoria'])].includes(vista)}
+      />
+
+      <HojaMas
+        abierta={hojaMasAbierta}
+        onCerrar={cerrarHojaMas}
+        onIr={(v) => { setVista(v); setHojaMasAbierta(false) }}
+        onPerfil={() => { setHojaMasAbierta(false); setModalPerfilAbierto(true) }}
+        onCerrarSesion={() => { setHojaMasAbierta(false); void cerrarSesionUsuario() }}
+        nombre={usuarioNombre}
+        email={usuarioEmail}
+        rol={rolUsuario ?? ''}
+        foto={usuarioFoto}
+        vistaActual={vista}
+        puedeVerAuditoria={permisos.canViewAudit}
+        puedeAdministrar={permisos.canManageUsers}
+        esSupervisor={esSupervisor}
       />
 
       {/* Modal Prompt de Registro de Biometría tras primer login */}

@@ -673,3 +673,74 @@ html.dark .dm-actualizacion { color: #ecf3ec; background: rgba(14, 30, 20, 0.82)
 .menu-version { margin: 2px 0 0; text-align: center; font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .dm-version-app { margin: 4px 0 0; text-align: center; font-size: 0.76rem; color: var(--text-muted); }
 .dm-actualizacion-texto span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ==============================================================================
+   Hoja "Más" estilo iOS (igual que ELIXPIX)
+   ============================================================================== */
+.dm-hoja-mas-raiz { position: fixed; inset: 0; z-index: 3100; pointer-events: none; }
+.dm-hoja-mas-raiz.abierta { pointer-events: auto; }
+@media (min-width: 901px) { .dm-hoja-mas-raiz { display: none; } }
+.dm-hoja-mas-fondo { position: absolute; inset: 0; background: rgba(4, 14, 8, 0.45); opacity: 0; transition: opacity 0.3s ease; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.dm-hoja-mas-raiz.abierta .dm-hoja-mas-fondo { opacity: 1; }
+.dm-hoja-mas {
+  --ios-grupo: rgba(255, 255, 255, 0.92);
+  --ios-borde: rgba(16, 61, 32, 0.08);
+  --ios-sep: rgba(16, 61, 32, 0.09);
+  --ios-chevron: rgba(16, 31, 19, 0.28);
+  position: absolute; left: 0; right: 0; bottom: 0;
+  max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 28px 28px 0 0;
+  background: color-mix(in srgb, var(--surface-app) 90%, transparent);
+  border-top: 1px solid var(--glass-borde);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 -24px 60px -20px rgba(4, 20, 9, 0.5);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+  color: var(--text-primary);
+  transform: translateY(102%);
+  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+}
+html.dark .dm-hoja-mas {
+  --ios-grupo: rgba(255, 255, 255, 0.06);
+  --ios-borde: rgba(255, 255, 255, 0.06);
+  --ios-sep: rgba(255, 255, 255, 0.07);
+  --ios-chevron: rgba(255, 255, 255, 0.3);
+  background: rgba(8, 20, 12, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 -24px 60px -20px rgba(0, 0, 0, 0.8);
+}
+.dm-hoja-mas-raiz.abierta .dm-hoja-mas { transform: none; }
+.dm-hoja-mas-cabecera {
+  position: sticky; top: 0; z-index: 2; padding: 8px 20px 12px;
+  background: inherit; -webkit-backdrop-filter: inherit; backdrop-filter: inherit;
+}
+.dm-hoja-mas-asa { display: block; width: 36px; height: 5px; margin: 0 auto; border-radius: 99px; background: var(--ios-chevron); }
+.dm-hoja-mas-cabecera > div { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.dm-hoja-mas-cabecera h2 { margin: 0; font-size: 1.4rem; font-weight: 750; letter-spacing: -0.02em; }
+.dm-hoja-mas .dm-hoja-mas-listo { height: auto; min-height: 0; padding: 4px; background: none !important; background-image: none !important; box-shadow: none !important; color: var(--brand-text); font-size: 1.06rem; font-weight: 650; }
+.dm-hoja-mas-cuerpo { display: grid; gap: 22px; padding: 4px 16px calc(28px + var(--safe-bottom)); }
+.dm-ios-grupo { list-style: none; margin: 0; padding: 0; overflow: hidden; border-radius: 16px; background: var(--ios-grupo); border: 1px solid var(--ios-borde); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset; }
+.dm-ios-titulo { margin: 0 0 6px; padding: 0 16px; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.dm-ios-grupo li + li .dm-ios-fila { position: relative; }
+.dm-ios-grupo li + li .dm-ios-fila::before { content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--ios-sep); }
+.dm-hoja-mas button.dm-ios-fila,
+.dm-hoja-mas button.dm-hoja-mas-perfil,
+.dm-hoja-mas button.dm-ios-salir {
+  width: 100%; height: auto; min-height: 0; border: 0; border-radius: 0; text-align: left; font-weight: 400;
+  background: transparent !important; background-image: none !important; box-shadow: none !important; color: var(--text-primary);
+  -webkit-tap-highlight-color: transparent;
+}
+.dm-hoja-mas button.dm-ios-fila { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; }
+.dm-hoja-mas button.dm-ios-fila:active, .dm-hoja-mas button.dm-hoja-mas-perfil:active, .dm-hoja-mas button.dm-ios-salir:active { background: var(--surface-hover) !important; }
+.dm-ios-icono { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.dm-ios-texto { flex: 1 1 auto; min-width: 0; padding: 13px 0; font-size: 1.05rem; align-self: stretch; display: flex; align-items: center; }
+.dm-ios-chevron { flex: 0 0 auto; color: var(--ios-chevron); align-self: stretch; box-sizing: content-box; padding: 13px 0; height: 20px; }
+.dm-ios-fila.activa .dm-ios-texto { font-weight: 650; color: var(--brand-text); }
+.dm-hoja-mas button.dm-hoja-mas-perfil { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: var(--ios-grupo) !important; border: 1px solid var(--ios-borde); }
+.dm-hoja-mas-perfil-texto { flex: 1 1 auto; min-width: 0; display: grid; line-height: 1.25; }
+.dm-hoja-mas-perfil-texto strong { font-size: 1.1rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-hoja-mas-perfil-texto small { font-size: 0.86rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-hoja-mas-perfil-texto em { font-style: normal; font-size: 0.74rem; font-weight: 650; color: var(--brand-text); margin-top: 2px; }
+.dm-hoja-mas button.dm-ios-salir { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; font-size: 1.05rem; color: #ff453a; }
+html:not(.dark) .dm-hoja-mas button.dm-ios-salir { color: #e5302a; }
+.dm-hoja-mas-version { display: flex; align-items: center; justify-content: center; gap: 5px; margin: -6px 0 0; font-size: 0.74rem; color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .dm-hoja-mas, .dm-hoja-mas-fondo { transition: none; } }
