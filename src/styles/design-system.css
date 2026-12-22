@@ -977,3 +977,31 @@ html:not(.dark) .hoja-reporte tfoot th { color: #0f172a; }
 /* Vista previa de la imagen lista para compartir */
 .dm-imagen-lista { width: min(100%, 560px); }
 .dm-imagen-lista-preview { display: block; width: 100%; height: auto; max-height: 55dvh; object-fit: contain; border: 1px solid var(--border-subtle); border-radius: 10px; background: #fff; }
+
+/* ==============================================================================
+   Lista de productores para imprimir. La hoja es SIEMPRE blanca (también en modo oscuro):
+   lo que se ve en la vista previa es lo que sale en la imagen.
+   ============================================================================== */
+.modal.dm-lista-modal { width: min(100%, 980px); max-width: 980px; display: flex; flex-direction: column; gap: 12px; max-height: 90dvh; overflow: hidden; }
+.dm-lista-modal .modal-head { margin-bottom: 0; }
+.dm-lista-modal .dm-segmentado { align-self: flex-start; }
+.dm-lista-previa { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 10px; background: #fff; -webkit-overflow-scrolling: touch; }
+.dm-lista-hoja { min-width: 760px; padding: 20px; background: #fff; color: #0f172a; }
+.dm-lista-hoja header { text-align: center; margin-bottom: 14px; }
+.dm-lista-hoja .dm-logo { display: block; height: 72px; width: auto; margin: 0 auto 8px; }
+.dm-lista-hoja h4 { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; color: #0f172a; }
+.dm-lista-hoja p { margin: 4px 0 0; font-size: 0.8rem; color: #475569; }
+.dm-lista-hoja table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+html .dm-lista-hoja.dm-lista-hoja.dm-lista-hoja table th { padding: 9px 10px; border: 1px solid #1f6f3d !important; background: #1f6f3d !important; color: #fff !important; text-align: left; font-size: 0.78rem; font-weight: 700; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+html .dm-lista-hoja.dm-lista-hoja.dm-lista-hoja table td { padding: 8px 10px; border: 1px solid #cbd5e1 !important; background: #fff !important; color: #0f172a !important; text-align: left; font-variant-numeric: tabular-nums; }
+html .dm-lista-hoja.dm-lista-hoja.dm-lista-hoja table tbody tr:nth-child(even) td { background: #f1f5f9 !important; }
+html .dm-lista-hoja.dm-lista-hoja.dm-lista-hoja table .centro { text-align: center; }
+html .dm-lista-hoja.dm-lista-hoja.dm-lista-hoja table td.nombre { font-weight: 700; }
+html .dm-lista-hoja.dm-lista-hoja.dm-lista-hoja table td.falta { color: #b45309 !important; }
+.dm-lista-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 760px) {
+  .dm-lista-modal .dm-segmentado { align-self: stretch; }
+  .dm-lista-modal .dm-segmentado button { flex: 1 1 0; justify-content: center; }
+  .dm-lista-acciones { display: grid; grid-template-columns: 1fr 1fr; }
+  .dm-lista-acciones .dm-exportar-btn { flex-direction: row; height: 48px; font-size: 0.9rem; gap: 8px; }
+}

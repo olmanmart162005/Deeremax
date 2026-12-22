@@ -69,7 +69,7 @@ const slug = (t: string) =>
   t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 50) || 'reporte'
 
 /* -------- Vista previa cuando el navegador pide un toque extra para compartir -------- */
-function ImagenLista({ archivo, onCerrar, onResultado }: { archivo: File; onCerrar: () => void; onResultado: (m: string) => void }) {
+export function ImagenLista({ archivo, onCerrar, onResultado }: { archivo: File; onCerrar: () => void; onResultado: (m: string) => void }) {
   const [url] = useState(() => URL.createObjectURL(archivo))
   useEffect(() => () => URL.revokeObjectURL(url), [url])
   const compartir = async () => {

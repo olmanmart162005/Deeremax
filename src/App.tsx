@@ -30,6 +30,7 @@ import {
   MoreVertical,
   Pause,
   Pencil,
+  Printer,
   Play,
   Plus,
   Power,
@@ -67,6 +68,7 @@ import { VERSION_APP } from './lib/version'
 import { HojaMas } from './components/HojaMas'
 import { HistorialReportes } from './components/vistas/HistorialReportes'
 import { VistaReportes } from './components/reportes/VistaReportes'
+import { ListaProductores } from './components/ListaProductores'
 import { Configuracion } from './components/vistas/Configuracion'
 import { CuentasBancarias } from './components/vistas/CuentasBancarias'
 import { fechaEnHonduras } from './lib/temporada'
@@ -408,6 +410,7 @@ function App() {
   const [auditoriaTablaDisponible, setAuditoriaTablaDisponible] = useState(true)
 
   const [modalPerfilAbierto, setModalPerfilAbierto] = useState(false)
+  const [listaProductoresAbierta, setListaProductoresAbierta] = useState(false)
   const [modalProductorAbierto, setModalProductorAbierto] = useState(false)
   const [formProductor, setFormProductor] = useState<FormProductor>({
     id: null,
@@ -1990,6 +1993,15 @@ function App() {
                   </select>
                 </label>
 
+                <button
+                  type="button"
+                  className="ghost btn-imprimir-lista self-end h-10 px-4"
+                  onClick={() => setListaProductoresAbierta(true)}
+                  disabled={(qProductores.data ?? []).length === 0}
+                >
+                  <Printer size={16} /> Imprimir lista
+                </button>
+
                 {!esSupervisor && (
                   <button
                     type="button"
@@ -2115,6 +2127,24 @@ function App() {
               })}
             </section>
           </section>
+        )}
+
+        {vista === 'productores' && listaProductoresAbierta && (
+          <ListaProductores
+            productores={filtrarYOrdenarProductores(qProductores.data ?? [], '', 'todos', ordenProductores)}
+            onCerrar={() => setListaProductoresAbierta(false)}
+            onExito={notificarExito}
+            onError={notificarError}
+            onExportado={(formato, archivo, total) => {
+              void registrarEvento({
+                tipo: 'export',
+                accion: `EXPORT_${formato.toUpperCase()}_LISTA_PRODUCTORES`,
+                descripcion: `Se exportó la lista de productores (${total}) en ${formato.toUpperCase()} (${archivo}).`,
+                modulo: 'Productores',
+                metadata: { archivo, formato, total },
+              })
+            }}
+          />
         )}
 
         {/* VISTA: CAPTURA SEMANAL */}

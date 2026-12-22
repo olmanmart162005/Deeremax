@@ -56,6 +56,8 @@ const esperarRender = async (ventana: Window = window): Promise<void> => {
 interface ExportOptions {
   scale?: number
   format?: 'natural' | 'a4-landscape'
+  /** Tope de píxeles del lienzo: baja la escala en listas largas (Safari de iPhone falla sobre ~16.7 M). */
+  maxPixeles?: number
 }
 
 interface ClonExportacion {
@@ -267,7 +269,10 @@ export const capturarElementoPngCanvas = async (
       throw new Error('No se pudo determinar las dimensiones del elemento para exportar.')
     }
 
-    const scaleFactor = Math.max(DEFAULT_SCALE, options.scale ?? DEFAULT_SCALE)
+    const escalaPedida = Math.max(DEFAULT_SCALE, options.scale ?? DEFAULT_SCALE)
+    const scaleFactor = options.maxPixeles
+      ? Math.min(escalaPedida, Math.sqrt(options.maxPixeles / (width * height)))
+      : escalaPedida
 
     const canvas = await html2canvas(host, {
       backgroundColor: '#ffffff',
