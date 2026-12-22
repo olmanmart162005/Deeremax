@@ -110,14 +110,12 @@ def _(browser):
     page.context.close()
 
 
-@prueba('Huella · con Passkeys apagado en el servidor, el botón explica la causa')
+@prueba('Huella · con Passkeys apagado en el servidor, el login no ofrece un botón que falla')
 def _(browser):
     page, sim = abrir(browser, None)
     esperar_app(page)
-    boton = page.get_by_role('button', name='Entrar con huella o Face ID')
-    expect(boton).to_be_visible()
-    boton.click()
-    expect(page.get_by_text('pendiente de activación', exact=False)).to_be_visible()
+    expect(page.get_by_role('button', name='Iniciar sesión')).to_be_visible(timeout=8000)
+    expect(page.get_by_role('button', name='Entrar con huella o Face ID')).to_have_count(0)
     assert page.locator('.dm-dashboard').count() == 0
     page.context.close()
 
@@ -128,7 +126,7 @@ def _(browser):
     page, _ = abrir(browser, 'Super Admin')
     esperar_app(page)
     m = menu_textos(page)
-    for item in ['Dashboard', 'Productores', 'Captura semanal', 'Reportes ejecutivos', 'Historial', 'Auditoría', 'Usuarios', 'Seguridad', 'Configuración']:
+    for item in ['Dashboard', 'Productores', 'Captura semanal', 'Reportes ejecutivos', 'Historial', 'Bitácora', 'Usuarios', 'Seguridad', 'Configuración']:
         assert item in m, f'falta {item} en {m}'
     page.context.close()
 
@@ -138,7 +136,7 @@ def _(browser):
     page, _ = abrir(browser, 'Operador')
     esperar_app(page)
     m = menu_textos(page)
-    assert 'Captura semanal' in m and 'Usuarios' not in m and 'Auditoría' not in m, m
+    assert 'Captura semanal' in m and 'Usuarios' not in m and 'Bitácora' not in m, m
     page.context.close()
 
 
@@ -147,7 +145,7 @@ def _(browser):
     page, sim = abrir(browser, 'Supervisor')
     esperar_app(page)
     m = menu_textos(page)
-    assert 'Captura semanal' not in m and 'Usuarios' not in m and 'Auditoría' in m, m
+    assert 'Captura semanal' not in m and 'Usuarios' not in m and 'Bitácora' in m, m
     expect(page.get_by_text('Modo supervisor · Solo lectura').first).to_be_visible()
     page.locator('#menu-lateral .menu-item', has_text='Productores').click()
     page.wait_for_timeout(600)

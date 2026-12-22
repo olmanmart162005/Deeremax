@@ -70,7 +70,7 @@ export function HojaMas({
       items: [
         { vista: 'reportes', texto: 'Reportes ejecutivos', icono: FileText, color: '#AF52DE' },
         { vista: 'historial', texto: 'Historial de capturas', icono: History, color: '#FF9500' },
-        { vista: 'auditoria', texto: 'Auditoría', icono: Activity, color: '#5856D6', visible: puedeVerAuditoria },
+        { vista: 'auditoria', texto: 'Bitácora', icono: Activity, color: '#5856D6', visible: puedeVerAuditoria },
       ],
     },
     {

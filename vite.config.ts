@@ -33,6 +33,7 @@ export default defineConfig({
         'apple-touch-icon.png',
         'logoDeereMax.jpeg',
         'logo-deeremax.png',
+        'logo-deeremax-transparente.webp',
       ],
       manifest: {
         name: 'DeereMax',
@@ -62,7 +63,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webmanifest,json}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,webmanifest,json}'],
         globIgnores: ['**/version.json'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },

@@ -61,3 +61,19 @@ npm run dev
 - Si registras el mismo dia dentro de la misma semana, se actualiza el registro existente.
 - El filtro semanal muestra la semana actual automaticamente.
 - El boton de imprimir usa la vista filtrada activa.
+
+## Huella y Face ID (Passkeys)
+
+La app ya trae el registro (Configuración y Centro de Seguridad) y el acceso desde el login. El botón del login aparece
+solo cuando Passkeys está activo en Supabase → Authentication → Passkeys, con estos valores:
+
+- Relying Party Name: `DeereMax`
+- Relying Party ID: `deeremax.vercel.app`
+- Orígenes: `https://deeremax.vercel.app`
+
+Las huellas quedan ligadas a ese dominio: si cambia, cada persona tiene que registrar la suya de nuevo.
+
+## Logotipo sin fondo
+
+`public/logo-deeremax-transparente.webp` sale del logotipo oficial con `python scripts/generar-logo-transparente.py`
+(solo quita el fondo blanco). Se usa en la pantalla de carga y en el login.

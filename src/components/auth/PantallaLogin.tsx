@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Eye, EyeOff, Fingerprint, Loader2, LockKeyhole, Mail, Send } from 'lucide-react'
 import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar, supabase } from '../../lib/supabase'
-import { diagnosticarBiometria, esWebAuthnSoportado, iniciarSesionConPasskey, MENSAJES_BIOMETRIA, type EstadoBiometria } from '../../services/passkeys'
-import { AccesoOndas } from './AccesoOndas'
+import { diagnosticarBiometria, iniciarSesionConPasskey, MENSAJES_BIOMETRIA, type EstadoBiometria } from '../../services/passkeys'
+import { AccesoVidrio } from './AccesoVidrio'
 
 const MAX_INTENTOS = 5
 const BLOQUEO_MS = 30_000
@@ -121,15 +121,11 @@ export function PantallaLogin({ mensajeInicial }: Props) {
   const enLogin = modo === 'login'
 
   return (
-    <AccesoOndas
+    <AccesoVidrio
       vista={modo}
-      etiqueta={enLogin ? 'Iniciar sesión' : 'Recuperar acceso'}
-      encabezado={enLogin ? { titulo: 'Iniciar sesión', detalle: 'Entra con tu correo de DeereMax.' } : { titulo: 'Recuperar acceso', detalle: 'Te enviaremos un enlace seguro.' }}
+      titulo={enLogin ? 'Bienvenido de nuevo' : 'Recuperar acceso'}
+      detalle={enLogin ? 'Entra con tu correo de DeereMax.' : 'Te enviamos un enlace seguro a tu correo.'}
       onVolver={() => irA('login')}
-      titulos={{
-        login: { titulo: <>Bienvenido<br />de nuevo</>, subtitulo: 'Control de empaque y rendimiento de cada productor.' },
-        recuperar: { titulo: <>Recupera<br />tu acceso</>, subtitulo: 'Te enviamos un enlace seguro a tu correo.' },
-      }}
     >
       <div className="dml-panel dml-panel-login" aria-hidden={!enLogin}>
         <form className="login-form" onSubmit={onSubmit}>
@@ -206,7 +202,7 @@ export function PantallaLogin({ mensajeInicial }: Props) {
             {procesando ? <><Loader2 size={18} className="dml-giro" aria-hidden="true" /> Verificando…</> : 'Iniciar sesión'}
           </button>
 
-          {esWebAuthnSoportado() && estadoBiometria !== 'sin-soporte' && (
+          {estadoBiometria === 'disponible' && (
             <button type="button" className="dml-boton dml-boton-vidrio login-biometria" onClick={onBiometria} disabled={procesando} tabIndex={enLogin ? 0 : -1}>
               <Fingerprint size={18} aria-hidden="true" /> Entrar con huella o Face ID
             </button>
@@ -246,6 +242,6 @@ export function PantallaLogin({ mensajeInicial }: Props) {
           </button>
         </form>
       </div>
-    </AccesoOndas>
+    </AccesoVidrio>
   )
 }

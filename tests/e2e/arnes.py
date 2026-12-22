@@ -220,7 +220,15 @@ class Simulador:
                 datos = EVENTOS
                 if self.rol == 'Operador':
                     datos = [e for e in EVENTOS if e['usuario_id'] == USUARIOS['Operador']['id']]
-                return json_resp(datos)
+                for campo in ('tipo', 'usuario_nombre', 'modulo'):
+                    if campo in q and q[campo][0].startswith('eq.'):
+                        datos = [e for e in datos if e[campo] == q[campo][0][3:]]
+                if 'or' in q:
+                    buscado = re.search(r'ilike\.%(.*?)%', q['or'][0]).group(1).lower()
+                    datos = [e for e in datos if any(buscado in e[c].lower() for c in ('descripcion', 'usuario_nombre', 'modulo'))]
+                offset, limit, total = int(q.get('offset', ['0'])[0]), int(q.get('limit', ['1000'])[0]), len(datos)
+                datos = sorted(datos, key=lambda e: e['created_at'], reverse=True)[offset:offset + limit]
+                return json_resp(datos, extra={'content-range': f'{offset}-{offset + len(datos) - 1}/{total}' if datos else f'*/{total}'})
             if tabla.startswith('rpc/'):
                 return json_resp([])
             return json_resp([])

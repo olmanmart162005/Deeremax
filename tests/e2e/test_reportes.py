@@ -129,6 +129,7 @@ def t_escritorio_y_formatos(browser):
     if CAPTURAS:
         img.save(os.path.join(CAPTURAS, 'export-imagen.png'))
 
+    page.wait_for_timeout(800)  # el registro en la bitácora termina después de la descarga
     assert len([e for e in sim.escrituras if 'auditoria_eventos' in e[1]]) >= 4, 'exportaciones sin auditar'
     page.context.close()
 

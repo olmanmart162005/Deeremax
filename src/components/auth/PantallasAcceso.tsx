@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { KeyRound, Loader2, LogOut, ShieldAlert } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { AccesoOndas } from './AccesoOndas'
+import { AccesoVidrio } from './AccesoVidrio'
 
 /** Se muestra tras abrir el enlace de recuperación (evento PASSWORD_RECOVERY de Supabase). */
 export function PantallaNuevaContrasena({ onCompletado }: { onCompletado: () => void }) {
@@ -24,9 +24,9 @@ export function PantallaNuevaContrasena({ onCompletado }: { onCompletado: () => 
   }
 
   return (
-    <AccesoOndas
-      etiqueta="Crear nueva contraseña"
-      titulos={{ login: { titulo: <>Nueva<br />contraseña</>, subtitulo: 'Mínimo 10 caracteres, con letras y números.' } }}
+    <AccesoVidrio
+      titulo="Nueva contraseña"
+      detalle="Mínimo 10 caracteres, con letras y números."
     >
       <form className="login-form dml-panel" onSubmit={onSubmit}>
         <div className="dml-campo">
@@ -48,7 +48,7 @@ export function PantallaNuevaContrasena({ onCompletado }: { onCompletado: () => 
           {guardando ? <><Loader2 size={18} className="dml-giro" aria-hidden="true" /> Guardando…</> : 'Guardar contraseña'}
         </button>
       </form>
-    </AccesoOndas>
+    </AccesoVidrio>
   )
 }
 
@@ -63,13 +63,9 @@ export function PantallaAccesoPendiente({
   onCerrarSesion: () => void
 }) {
   return (
-    <AccesoOndas
-      etiqueta={inactivo ? 'Cuenta desactivada' : 'Acceso pendiente'}
-      titulos={{
-        login: inactivo
-          ? { titulo: <>Cuenta<br />desactivada</>, subtitulo: 'Un administrador desactivó este acceso.' }
-          : { titulo: <>Acceso<br />pendiente</>, subtitulo: 'Tu cuenta aún no tiene un rol asignado.' },
-      }}
+    <AccesoVidrio
+      titulo={inactivo ? 'Cuenta desactivada' : 'Acceso pendiente'}
+      detalle={inactivo ? 'Un administrador desactivó este acceso.' : 'Tu cuenta aún no tiene un rol asignado.'}
     >
       <div className="dml-panel">
         <div className="dml-aviso">
@@ -85,6 +81,6 @@ export function PantallaAccesoPendiente({
           <LogOut size={17} aria-hidden="true" /> Cerrar sesión
         </button>
       </div>
-    </AccesoOndas>
+    </AccesoVidrio>
   )
 }

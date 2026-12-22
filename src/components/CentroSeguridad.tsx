@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import {
   Activity,
@@ -7,20 +7,15 @@ import {
   EyeOff,
   Fingerprint,
   KeyRound,
-  Laptop,
-  Loader2,
   Lock,
   LogOut,
-  Plus,
   ShieldCheck,
-  Smartphone,
-  Trash2,
   UserCheck,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { diagnosticarBiometria, listarPasskeys, MENSAJES_BIOMETRIA, registrarPasskey, revocarPasskey, esWebAuthnSoportado, type EstadoBiometria } from '../services/passkeys'
+import { HuellaDispositivos, type EstadoHuella } from './HuellaDispositivos'
 import { normalizarEventoAuditoria, type EventoAuditoria } from '../services/auditoria'
-import type { PasskeyRegistrada, PerfilUsuario, RolUsuario } from '../types'
+import type { PerfilUsuario, RolUsuario } from '../types'
 
 export interface CentroSeguridadProps {
   perfil: PerfilUsuario
@@ -51,12 +46,7 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
   onNotificarError,
   onRegistrarAuditoria,
 }) => {
-  const [passkeys, setPasskeys] = useState<PasskeyRegistrada[]>([])
-  const [biometriaServidor, setBiometriaServidor] = useState<boolean | null>(null)
-  const [estadoBio, setEstadoBio] = useState<EstadoBiometria | null>(null)
-  const [cargandoPasskeys, setCargandoPasskeys] = useState(true)
-  const [registrando, setRegistrando] = useState(false)
-  const [revocandoId, setRevocandoId] = useState<string | null>(null)
+  const [huella, setHuella] = useState<EstadoHuella>({ activada: null, dispositivos: 0 })
   const [actividad, setActividad] = useState<EventoAuditoria[]>([])
   const [cargandoActividad, setCargandoActividad] = useState(true)
 
@@ -66,31 +56,6 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
   const [confirmarPassword, setConfirmarPassword] = useState('')
   const [mostrarPassword, setMostrarPassword] = useState(false)
   const [guardandoPassword, setGuardandoPassword] = useState(false)
-
-  const notificarErrorRef = useRef(onNotificarError)
-  useEffect(() => {
-    notificarErrorRef.current = onNotificarError
-  }, [onNotificarError])
-
-  const cargarPasskeys = useCallback(async () => {
-    setCargandoPasskeys(true)
-    const estado = await diagnosticarBiometria()
-    const disponible = estado === 'disponible'
-    setEstadoBio(estado)
-    setBiometriaServidor(disponible)
-    if (disponible) {
-      const res = await listarPasskeys()
-      setPasskeys(res.passkeys)
-      if (res.error) notificarErrorRef.current(res.error)
-    } else {
-      setPasskeys([])
-    }
-    setCargandoPasskeys(false)
-  }, [])
-
-  useEffect(() => {
-    void cargarPasskeys()
-  }, [cargarPasskeys])
 
   useEffect(() => {
     let vivo = true
@@ -109,33 +74,6 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
       vivo = false
     }
   }, [perfil.id])
-
-  const handleRegistrar = async () => {
-    setRegistrando(true)
-    const res = await registrarPasskey()
-    setRegistrando(false)
-    if (res.exitoso) {
-      onNotificarExito('Biometría vinculada a este dispositivo.')
-      await onRegistrarAuditoria('BIOMETRIA_REGISTRADA', 'Se registró una passkey biométrica en un dispositivo.')
-      await cargarPasskeys()
-    } else if (res.error && !res.error.includes('cancelada')) {
-      onNotificarError(res.error)
-    }
-  }
-
-  const handleRevocar = async (pk: PasskeyRegistrada) => {
-    if (!window.confirm(`¿Revocar el acceso biométrico "${pk.friendly_name || 'Dispositivo'}"?`)) return
-    setRevocandoId(pk.id)
-    const res = await revocarPasskey(pk.id)
-    setRevocandoId(null)
-    if (res.exitoso) {
-      onNotificarExito('Acceso biométrico revocado.')
-      await onRegistrarAuditoria('BIOMETRIA_REVOCADA', `Se revocó la passkey "${pk.friendly_name || pk.id}".`)
-      await cargarPasskeys()
-    } else {
-      onNotificarError(res.error || 'No se pudo revocar.')
-    }
-  }
 
   const cerrarModalPassword = () => {
     setModalPasswordAbierto(false)
@@ -176,13 +114,6 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
     onNotificarExito('Se cerraron las sesiones en tus otros dispositivos.')
     await onRegistrarAuditoria('SESIONES_REMOTAS_CERRADAS', 'El usuario cerró sus sesiones en otros dispositivos.')
   }
-
-  const iconoDispositivo = (nombre?: string) =>
-    /iphone|android|samsung|galaxy|ipad/i.test(nombre || '') ? (
-      <Smartphone size={20} aria-hidden="true" />
-    ) : (
-      <Laptop size={20} aria-hidden="true" />
-    )
 
   const expira = sesion.expires_at ? new Date(sesion.expires_at * 1000).toISOString() : null
 
@@ -238,83 +169,24 @@ export const CentroSeguridad: React.FC<CentroSeguridadProps> = ({
               <span className="text-xs font-semibold text-slate-500">Biometría</span>
             </div>
             <p className="text-lg font-bold">
-              {biometriaServidor === false ? 'No habilitada' : passkeys.length > 0 ? 'Activa' : 'Sin configurar'}
+              {huella.activada === false ? 'Por activar' : huella.dispositivos > 0 ? 'Activa' : 'Sin configurar'}
             </p>
             <span className="text-xs text-slate-500">
-              {passkeys.length} {passkeys.length === 1 ? 'dispositivo' : 'dispositivos'}
+              {huella.dispositivos} {huella.dispositivos === 1 ? 'dispositivo' : 'dispositivos'}
             </span>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 tarjeta-panel">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-            <div>
-              <h3 className="text-base font-bold flex items-center gap-2">
-                <Fingerprint size={20} aria-hidden="true" /> Dispositivos con biometría
-              </h3>
-              <p className="text-xs text-slate-500">
-                Huella, Face ID o Windows Hello mediante passkeys. Tus datos biométricos nunca salen del dispositivo.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="text-xs py-1.5 px-3"
-              onClick={handleRegistrar}
-              disabled={registrando || !biometriaServidor || !esWebAuthnSoportado()}
-            >
-              {registrando ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-              Vincular este dispositivo
-            </button>
-          </div>
-
-          {cargandoPasskeys ? (
-            <div className="skeleton-lista" aria-busy="true">
-              <div className="skeleton-fila" />
-              <div className="skeleton-fila" />
-            </div>
-          ) : biometriaServidor === false ? (
-            <div className="estado-vacio">
-              <Fingerprint size={36} aria-hidden="true" />
-              <p className="font-semibold text-sm">La huella todavía no está disponible.</p>
-              <p className="text-xs text-slate-500 max-w-md">
-                {estadoBio && estadoBio !== 'disponible' ? MENSAJES_BIOMETRIA[estadoBio] : ''} Mientras tanto, el acceso se
-                realiza con correo y contraseña.
-              </p>
-            </div>
-          ) : passkeys.length === 0 ? (
-            <div className="estado-vacio">
-              <Fingerprint size={36} aria-hidden="true" />
-              <p className="font-semibold text-sm">Aún no vinculaste ningún dispositivo.</p>
-            </div>
-          ) : (
-            <ul className="space-y-3">
-              {passkeys.map((pk) => (
-                <li key={pk.id} className="dispositivo-fila">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="dispositivo-icono">{iconoDispositivo(pk.friendly_name)}</div>
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-sm truncate">{pk.friendly_name || 'Dispositivo'}</h4>
-                      <p className="text-xs text-slate-500">
-                        Registrado {fmtFechaHora(pk.created_at)} · Último uso {fmtFechaHora(pk.last_used_at)}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="danger text-xs py-1.5 px-3"
-                    onClick={() => handleRevocar(pk)}
-                    disabled={revocandoId === pk.id}
-                  >
-                    {revocandoId === pk.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                    Revocar
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <HuellaDispositivos
+          className="lg:col-span-2 tarjeta-panel"
+          esAdmin={rol === 'Super Admin'}
+          onNotificarExito={onNotificarExito}
+          onNotificarError={onNotificarError}
+          onRegistrarAuditoria={onRegistrarAuditoria}
+          onEstado={setHuella}
+        />
 
         <div className="tarjeta-panel space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">

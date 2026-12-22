@@ -9,7 +9,7 @@ import type { PasskeyRegistrada } from '../types'
  * - Solo se almacena la clave pública; los datos biométricos nunca salen del dispositivo.
  * - Se puede revocar desde el Centro de Seguridad.
  *
- * Requiere habilitar "Passkeys" en Supabase Dashboard → Authentication.
+ * Requiere habilitar "Passkeys" en Supabase Dashboard → Authentication (ver README, sección Huella).
  */
 
 export const esWebAuthnSoportado = (): boolean =>
@@ -41,7 +41,7 @@ export const diagnosticarBiometria = async (): Promise<EstadoBiometria> => {
 export const MENSAJES_BIOMETRIA: Record<Exclude<EstadoBiometria, 'disponible'>, string> = {
   'sin-soporte': 'Este navegador o dispositivo no admite huella / Face ID (WebAuthn).',
   'servidor-desactivado':
-    'La huella está pendiente de activación: el administrador debe habilitar Passkeys en Supabase (Authentication → Passkeys).',
+    'La huella está pendiente de activación por el administrador.',
   'dominio-ip': 'La huella no funciona al abrir la app con una dirección IP. Ábrela con localhost o con el dominio oficial.',
 }
 
@@ -78,7 +78,7 @@ const traducirError = (mensaje: string | undefined): string => {
   if (m.includes('disabled') || m.includes('not enabled')) {
     return 'La biometría no está habilitada en el servidor. El administrador debe activar Passkeys en Supabase.'
   }
-  if (m.includes('invalidstate') || m.includes('already')) return 'Este dispositivo ya está registrado.'
+  if (m.includes('invalidstate') || m.includes('already') || m.includes('previously registered')) return 'Este dispositivo ya está registrado.'
   if (m.includes('securityerror') || m.includes('rp id') || m.includes('relying party') || m.includes('origin')) {
     return 'El dominio de la app no coincide con el configurado para Passkeys en Supabase (Relying Party ID / orígenes permitidos).'
   }

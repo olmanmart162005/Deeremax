@@ -1,0 +1,202 @@
+/* ==============================================================================
+   DeereMax · Refinado del Liquid Glass (v3.2). Se carga después de liquid-glass.css.
+   Bordes de vidrio que se leen, barra superior que se funde con el fondo y vistas
+   más compactas en el celular.
+   ============================================================================== */
+
+:root {
+  --glass-canto: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25) 38%, rgba(255, 255, 255, 0.12) 62%, rgba(255, 255, 255, 0.75));
+  --linea-control: rgba(22, 70, 34, 0.15);
+}
+html.dark {
+  --glass-canto: linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.06) 38%, rgba(255, 255, 255, 0.04) 62%, rgba(255, 255, 255, 0.2));
+  --linea-control: rgba(255, 255, 255, 0.14);
+}
+
+.dm-app { animation: dm-entra 0.35s ease; }
+@keyframes dm-entra { from { opacity: 0; } to { opacity: 1; } }
+
+/* ─── Canto de vidrio: la luz recorre el borde de las piezas flotantes ─── */
+.menu-lateral::after,
+.bottom-navigation-bar::after,
+.modal::after,
+.dm-kpi-destacada::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--glass-canto);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+.modal { position: relative; }
+
+/* ─── Botones secundarios: ahora se distinguen del fondo ─── */
+.contenido-principal button.ghost:not(.auditoria-sort),
+.modal button.ghost {
+  border: 1px solid var(--linea-control) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(15, 61, 27, 0.05) !important;
+}
+html.dark .contenido-principal button.ghost,
+html.dark .modal button.ghost { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important; }
+.dm-app button { touch-action: manipulation; }
+.dm-app button:not(:disabled):active { transform: scale(0.98); }
+
+/* ─── Listas desplegables con flecha propia ─── */
+.dm-app select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2366786b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 16px !important;
+  text-overflow: ellipsis;
+}
+
+/* ─── Barra superior: sin corte, se funde con el fondo ─── */
+@media (min-width: 1024px) {
+  .barra-superior, html.dark .barra-superior {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface-app) 88%, transparent) 35%, transparent) !important;
+    -webkit-mask-image: linear-gradient(180deg, #000 88%, transparent);
+    mask-image: linear-gradient(180deg, #000 88%, transparent);
+    -webkit-backdrop-filter: blur(14px) !important;
+    backdrop-filter: blur(14px) !important;
+  }
+  /* El recorte de la barra no debe cortar los menús que abre */
+  .barra-superior:has([aria-expanded='true']) { -webkit-mask-image: none; mask-image: none; }
+  .marca-top-logo.dm-isotipo { display: none; }
+}
+
+/* ─── Ritmo entre bloques ─── */
+.seccion-vista > * + * { margin-top: 0; }
+.dm-ministat-valor, .dm-kpi-valor { font-variant-numeric: tabular-nums; }
+.dm-vista-cabecera h1 { text-wrap: balance; }
+
+/* Segmentado: textos centrados siempre */
+.dm-segmentado button { justify-content: center; text-align: center; }
+
+/* ==============================================================================
+   Huella y Face ID
+   ============================================================================== */
+.dm-huella { display: grid; gap: 16px; align-content: start; }
+.dm-huella-cabecera { display: flex; align-items: center; gap: 14px; }
+.dm-huella-cabecera h2 { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text-primary); }
+.dm-huella-cabecera p { margin: 2px 0 0; font-size: 0.86rem; color: var(--text-secondary); }
+.dm-huella-icono { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 15px; background: var(--brand-soft); color: var(--brand-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+html.dark .dm-huella-icono { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.dm-huella-aviso { display: grid; justify-items: start; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--accent-soft); }
+.dm-huella-aviso strong { font-size: 0.92rem; color: var(--accent-text); }
+.dm-huella-aviso p { margin: 0; font-size: 0.86rem; color: var(--text-secondary); }
+.dm-huella-aviso button { margin-top: 6px; height: 40px; padding: 0 14px; gap: 7px; }
+.dm-huella-lista { list-style: none; margin: 0; padding: 0; }
+.dm-huella-lista li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
+.dm-huella-lista li:last-child { border-bottom: 0; }
+.dm-huella-lista li > div { flex: 1; min-width: 0; display: grid; }
+.dm-huella-lista strong { font-size: 0.92rem; color: var(--text-primary); }
+.dm-huella-lista small { font-size: 0.78rem; color: var(--text-muted); }
+.dm-app .dm-huella-lista button.danger { height: 38px; padding: 0 12px; gap: 6px; font-size: 0.82rem; background: var(--danger-soft) !important; color: var(--danger) !important; border: 1px solid transparent !important; box-shadow: none !important; }
+.dm-huella-registrar { justify-self: start; height: 46px; padding: 0 18px; gap: 8px; border-radius: 14px; }
+@media (max-width: 640px) { .dm-huella-registrar { width: 100%; justify-content: center; } }
+
+/* ==============================================================================
+   Bitácora
+   ============================================================================== */
+.dm-bitacora .dm-vista-cabecera { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.dm-bitacora-exportar { display: flex; gap: 8px; }
+.dm-bitacora-exportar button { height: 42px; padding: 0 14px; gap: 7px; }
+.dm-bitacora-filtros { display: grid; grid-template-columns: minmax(0, 1fr) 210px auto; gap: 10px; align-items: center; }
+.dm-bitacora-filtros > label { margin: 0; }
+.dm-bitacora-filtros select, .dm-bitacora-filtros > button { width: 100%; height: 44px; }
+.dm-bitacora-filtros > button { padding: 0 16px; gap: 8px; justify-content: center; }
+.dm-bitacora-cuenta { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 99px; background: var(--brand); color: #fff; font-size: 0.7rem; }
+.dm-bitacora-mas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; padding: 14px; border-radius: 16px; background: var(--surface-sunken); }
+.dm-bitacora-mas label { margin: 0; min-width: 0; }
+.dm-bitacora-mas select, .dm-bitacora-mas input { width: 100%; min-width: 0; height: 42px; }
+
+.dm-bitacora-dias { transition: opacity 0.15s; }
+.dm-bitacora-dias[data-cargando] { opacity: 0.55; }
+.dm-bitacora-dias section h2 { margin: 22px 0 4px; font-size: 0.86rem; font-weight: 700; color: var(--text-secondary); }
+.dm-bitacora-dias ol { list-style: none; margin: 0; padding: 0; }
+.dm-bitacora-dias li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 104px 84px;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.dm-bitacora-dias li:last-child { border-bottom: 0; }
+.dm-bitacora-dias li p { margin: 0; font-size: 0.92rem; line-height: 1.35; color: var(--text-primary); overflow-wrap: anywhere; }
+.dm-bitacora-dias li small { font-size: 0.79rem; color: var(--text-muted); }
+.dm-bitacora-tipo { font-size: 0.8rem; color: var(--text-secondary); }
+.dm-bitacora-dias time { font-size: 0.82rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; color: var(--text-secondary); }
+.dm-bitacora-icono { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--surface-sunken); color: var(--text-secondary); }
+.dm-bitacora-icono.tono-verde { background: var(--brand-soft); color: var(--brand-text); }
+.dm-bitacora-icono.tono-rojo { background: var(--danger-soft); color: var(--danger); }
+.dm-bitacora-icono.tono-dorado { background: var(--accent-soft); color: var(--accent-text); }
+
+.dm-bitacora-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--border-subtle); font-size: 0.84rem; color: var(--text-secondary); }
+.dm-bitacora-pie > span { display: inline-flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.dm-bitacora-pie nav { display: flex; align-items: center; gap: 4px; }
+.dm-bitacora-pie nav > span { width: 22px; text-align: center; }
+.dm-bitacora-pie nav button { min-width: 38px; width: auto; height: 38px; padding: 0 8px; border-radius: 12px; font-size: 0.85rem; font-variant-numeric: tabular-nums; justify-content: center; }
+.dm-bitacora-pie nav button.activo, html.dark .dm-bitacora-pie nav button.activo { background: var(--brand) !important; color: #fff !important; border-color: transparent !important; }
+.dm-bitacora-error { display: grid; justify-items: center; gap: 4px; padding-bottom: 12px; }
+
+@media (max-width: 760px) {
+  .dm-bitacora .dm-vista-cabecera { flex-direction: column; align-items: stretch; }
+  .dm-bitacora-exportar { display: grid; grid-template-columns: 1fr 1fr; }
+  .dm-bitacora-exportar button { justify-content: center; }
+  .dm-bitacora-filtros { grid-template-columns: minmax(0, 1fr) auto; }
+  .dm-bitacora-filtros .dm-buscador { grid-column: 1 / -1; }
+  .dm-bitacora-mas { grid-template-columns: 1fr 1fr; padding: 12px; }
+  .dm-bitacora-dias li { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: start; }
+  .dm-bitacora-tipo { display: none; }
+  .dm-bitacora-dias time { padding-top: 2px; font-size: 0.78rem; }
+  .dm-bitacora-pie { flex-direction: column; }
+}
+
+/* ==============================================================================
+   Celular: vistas más compactas
+   ============================================================================== */
+@media (max-width: 760px) {
+  .dm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dm-kpis > .dm-kpi-destacada { grid-column: 1 / -1; order: -1; }
+  .dm-kpis > :last-child { grid-column: 1 / -1; }
+  .dm-ministats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .dm-ministat { padding: 10px 12px; min-width: 0; }
+  .dm-ministat-etiqueta { font-size: 0.7rem; line-height: 1.2; }
+  .dm-ministat-valor small { display: block; font-size: 0.68rem; }
+
+  .panel-filtros-productor { margin-bottom: 14px !important; }
+  .filtros-grid-productor .btn-imprimir-lista { grid-column: 1 / -1; width: 100%; justify-content: center; height: 46px !important; border-radius: 14px !important; }
+
+  /* Historial: buscador completo y filtros en dos columnas */
+  .dm-barra-filtros:has(.dm-select-compacto) { grid-template-columns: 1fr 1fr; }
+  .dm-barra-filtros:has(.dm-select-compacto) > .dm-buscador,
+  .dm-barra-filtros:has(.dm-select-compacto) > .dm-buscador + .dm-select-compacto { grid-column: 1 / -1; }
+
+  /* Centro de seguridad */
+  .seguridad-shield-icon { flex: 0 0 48px; width: 48px; height: 48px; }
+  .seguridad-kpis-grid { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  .seguridad-kpi-box { padding: 12px !important; min-width: 0; }
+  .seguridad-kpi-box p { font-size: 0.92rem !important; margin: 0 0 2px; overflow-wrap: anywhere; }
+  .seguridad-kpi-box > span { overflow-wrap: anywhere; }
+
+  .dm-ap-modo, html.dark .dm-ap-modo { height: 76px !important; min-height: 76px !important; padding: 8px 4px; font-size: 0.86rem; }
+  .dm-ap-nombre { white-space: nowrap; font-size: 0.74rem; }
+
+  /* La barra de exportar quedaba montada sobre la navegación */
+  .dm-exportar { bottom: calc(var(--bottom-nav-height) + 30px + var(--safe-bottom)); }
+  .dm-reportes { padding-bottom: 104px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-app { animation: none; }
+  .dm-app button:not(:disabled):active { transform: none; }
+}

@@ -16,7 +16,6 @@ import {
   BarChart3,
   ClipboardList,
   Crown,
-  Download,
   FileText,
   Eye,
   FolderOpen,
@@ -24,7 +23,6 @@ import {
   Landmark,
   LayoutDashboard,
   History,
-  LockKeyhole,
   LogOut,
   Menu,
   MoreVertical,
@@ -33,7 +31,6 @@ import {
   Printer,
   Play,
   Plus,
-  Power,
   Save,
   Settings,
   ShieldCheck,
@@ -68,15 +65,14 @@ import { VERSION_APP } from './lib/version'
 import { HojaMas } from './components/HojaMas'
 import { HistorialReportes } from './components/vistas/HistorialReportes'
 import { VistaReportes } from './components/reportes/VistaReportes'
+import { Bitacora } from './components/vistas/Bitacora'
 import { ListaProductores } from './components/ListaProductores'
 import { Configuracion } from './components/vistas/Configuracion'
 import { CuentasBancarias } from './components/vistas/CuentasBancarias'
 import { fechaEnHonduras } from './lib/temporada'
 import {
-  normalizarEventoAuditoria,
   registrarEventoAuditoria,
   type EventoAuditoria,
-  type TipoEventoAuditoria,
 } from './services/auditoria'
 import {
   normalizarRol,
@@ -128,9 +124,6 @@ type Vista =
 type Toast = { kind: 'success' | 'error'; text: string }
 type FiltroEstadoProductor = 'todos' | 'activos' | 'inactivos'
 type OrdenProductor = 'nombre' | 'codigo' | 'creacion'
-type OrdenAuditoriaColumna = 'fecha' | 'hora' | 'usuario' | 'modulo' | 'accion' | 'descripcion'
-type OrdenAuditoriaDireccion = 'asc' | 'desc'
-
 type FormProductor = {
   id: string | null
   codigo: string
@@ -173,7 +166,7 @@ const META_VISTA: Record<Vista, { modulo: string; breadcrumb: string; cargo: str
   productores: { modulo: 'Gestión de Productores', breadcrumb: 'Inicio / Productores', cargo: 'Productores' },
   captura: { modulo: 'Captura Semanal', breadcrumb: 'Inicio / Captura', cargo: 'Producción' },
   reportes: { modulo: 'Reportes Ejecutivos', breadcrumb: 'Inicio / Reportes', cargo: 'Análisis' },
-  auditoria: { modulo: 'Auditoría y Trazabilidad', breadcrumb: 'Inicio / Auditoría', cargo: 'Seguridad' },
+  auditoria: { modulo: 'Bitácora', breadcrumb: 'Análisis / Bitácora', cargo: 'Seguridad' },
   usuarios: { modulo: 'Administración de Usuarios', breadcrumb: 'Inicio / Usuarios', cargo: 'Super Admin' },
   seguridad: { modulo: 'Centro de Seguridad', breadcrumb: 'Inicio / Seguridad', cargo: 'Protección' },
   perfil: { modulo: 'Mi Perfil de Usuario', breadcrumb: 'Inicio / Perfil', cargo: 'Cuenta' },
@@ -397,17 +390,6 @@ function App() {
   const [fechaReporteProductor, setFechaReporteProductor] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [fechaGeneral, setFechaGeneral] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [rpcReporteGeneralDisponible, setRpcReporteGeneralDisponible] = useState(true)
-  const [auditoriaTexto, setAuditoriaTexto] = useState('')
-  const [auditoriaUsuario, setAuditoriaUsuario] = useState('todos')
-  const [auditoriaModulo, setAuditoriaModulo] = useState('todos')
-  const [auditoriaTipo, setAuditoriaTipo] = useState<'todos' | TipoEventoAuditoria>('todos')
-  const [auditoriaDesde, setAuditoriaDesde] = useState('')
-  const [auditoriaHasta, setAuditoriaHasta] = useState('')
-  const [auditoriaOrdenColumna, setAuditoriaOrdenColumna] = useState<OrdenAuditoriaColumna>('fecha')
-  const [auditoriaOrdenDireccion, setAuditoriaOrdenDireccion] = useState<OrdenAuditoriaDireccion>('desc')
-  const [auditoriaPagina, setAuditoriaPagina] = useState(1)
-  const auditoriaTamPagina = 15
-  const [auditoriaTablaDisponible, setAuditoriaTablaDisponible] = useState(true)
 
   const [modalPerfilAbierto, setModalPerfilAbierto] = useState(false)
   const [listaProductoresAbierta, setListaProductoresAbierta] = useState(false)
@@ -628,35 +610,6 @@ function App() {
     },
   })
 
-  const qAuditoria = useQuery<EventoAuditoria[]>({
-    queryKey: ['auditoria-eventos', usuarioActivo?.id],
-    enabled: Boolean(usuarioActivo) && vista === 'auditoria' && permisos.canViewAudit && auditoriaTablaDisponible,
-    refetchOnWindowFocus: false,
-    retry: false,
-    queryFn: async () => {
-      if (!supabase) return []
-      const { data, error } = await supabase
-        .from('auditoria_eventos')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(5000)
-
-      if (error) {
-        const code = String((error as { code?: string }).code ?? '')
-        const message = String(error.message ?? '').toLowerCase()
-        if (code === '42P01' || message.includes('relation') || message.includes('does not exist')) {
-          setAuditoriaTablaDisponible(false)
-          return []
-        }
-
-        logErrorSupabase('Consulta auditoria', error)
-        return []
-      }
-
-      return (data ?? []).map((row) => normalizarEventoAuditoria(row as Record<string, unknown>))
-    },
-  })
-
   // Protección de vistas: si el rol no tiene permiso, se vuelve al inicio.
   useEffect(() => {
     if (!qPerfilUsuario.isSuccess) return
@@ -684,7 +637,7 @@ function App() {
     })
 
     if (vista === 'auditoria') {
-      void qAuditoria.refetch()
+      void queryClient.invalidateQueries({ queryKey: ['bitacora'] })
     }
   }
 
@@ -777,86 +730,6 @@ function App() {
 
     return mapa
   }, [qReportesGlobal.data])
-
-  const auditoriaRegistros = useMemo(() => qAuditoria.data ?? [], [qAuditoria.data])
-
-  const auditoriaUsuariosDisponibles = useMemo(() => {
-    return Array.from(
-      new Set(
-        auditoriaRegistros
-          .map((item) => item.usuarioNombre || item.usuarioEmail || 'Usuario desconocido')
-          .filter(Boolean),
-      ),
-    ).sort((a, b) => a.localeCompare(b, 'es'))
-  }, [auditoriaRegistros])
-
-  const auditoriaModulosDisponibles = useMemo(() => {
-    return Array.from(new Set(auditoriaRegistros.map((item) => item.modulo).filter(Boolean))).sort((a, b) =>
-      a.localeCompare(b, 'es'),
-    )
-  }, [auditoriaRegistros])
-
-  const auditoriaFiltrada = useMemo(() => {
-    const texto = auditoriaTexto.trim().toLowerCase()
-    return auditoriaRegistros.filter((item) => {
-      const fecha = item.createdAt.slice(0, 10)
-      const usuario = item.usuarioNombre || item.usuarioEmail || 'Usuario desconocido'
-
-      const coincideTexto =
-        !texto ||
-        item.descripcion.toLowerCase().includes(texto) ||
-        item.accion.toLowerCase().includes(texto) ||
-        item.modulo.toLowerCase().includes(texto) ||
-        usuario.toLowerCase().includes(texto)
-
-      const coincideUsuario = auditoriaUsuario === 'todos' || usuario === auditoriaUsuario
-      const coincideModulo = auditoriaModulo === 'todos' || item.modulo === auditoriaModulo
-      const coincideTipo = auditoriaTipo === 'todos' || item.tipo === auditoriaTipo
-      const coincideDesde = !auditoriaDesde || fecha >= auditoriaDesde
-      const coincideHasta = !auditoriaHasta || fecha <= auditoriaHasta
-
-      return coincideTexto && coincideUsuario && coincideModulo && coincideTipo && coincideDesde && coincideHasta
-    })
-  }, [auditoriaDesde, auditoriaHasta, auditoriaModulo, auditoriaRegistros, auditoriaTexto, auditoriaTipo, auditoriaUsuario])
-
-  const auditoriaOrdenada = useMemo(() => {
-    const sorted = [...auditoriaFiltrada]
-    sorted.sort((a, b) => {
-      let left: string
-      let right: string
-
-      if (auditoriaOrdenColumna === 'fecha') {
-        left = a.createdAt.slice(0, 10)
-        right = b.createdAt.slice(0, 10)
-      } else if (auditoriaOrdenColumna === 'hora') {
-        left = format(parseISO(a.createdAt), 'HH:mm:ss')
-        right = format(parseISO(b.createdAt), 'HH:mm:ss')
-      } else if (auditoriaOrdenColumna === 'usuario') {
-        left = a.usuarioNombre || a.usuarioEmail || ''
-        right = b.usuarioNombre || b.usuarioEmail || ''
-      } else if (auditoriaOrdenColumna === 'modulo') {
-        left = a.modulo
-        right = b.modulo
-      } else if (auditoriaOrdenColumna === 'accion') {
-        left = a.accion
-        right = b.accion
-      } else {
-        left = a.descripcion
-        right = b.descripcion
-      }
-
-      const result = left.localeCompare(right, 'es')
-      return auditoriaOrdenDireccion === 'asc' ? result : -result
-    })
-    return sorted
-  }, [auditoriaFiltrada, auditoriaOrdenColumna, auditoriaOrdenDireccion])
-
-  const auditoriaTotalPaginas = Math.max(1, Math.ceil(auditoriaOrdenada.length / auditoriaTamPagina))
-
-  const auditoriaPaginada = useMemo(() => {
-    const start = (auditoriaPagina - 1) * auditoriaTamPagina
-    return auditoriaOrdenada.slice(start, start + auditoriaTamPagina)
-  }, [auditoriaOrdenada, auditoriaPagina])
 
   const productoresVisibles = useMemo(() => {
     return filtrarYOrdenarProductores(
@@ -1554,42 +1427,8 @@ function App() {
     notificarExito('Reporte semanal eliminado.')
   }
 
-  const alternarOrdenAuditoria = (columna: OrdenAuditoriaColumna) => {
-    if (auditoriaOrdenColumna === columna) {
-      setAuditoriaOrdenDireccion((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-      return
-    }
-
-    setAuditoriaOrdenColumna(columna)
-    setAuditoriaOrdenDireccion('asc')
-  }
-
   const formatoFechaAuditoria = (iso: string) => format(parseISO(iso), 'yyyy-MM-dd')
   const formatoHoraAuditoria = (iso: string) => format(parseISO(iso), 'HH:mm:ss')
-
-  const infoTipoAuditoria = (tipo: TipoEventoAuditoria) => {
-    if (tipo === 'create') return { label: 'Crear', className: 'auditoria-tipo-create' }
-    if (tipo === 'update') return { label: 'Actualizar', className: 'auditoria-tipo-update' }
-    if (tipo === 'delete') return { label: 'Eliminar', className: 'auditoria-tipo-delete' }
-    if (tipo === 'auth') return { label: 'Acceso', className: 'auditoria-tipo-auth' }
-    if (tipo === 'export') return { label: 'Exportar', className: 'auditoria-tipo-export' }
-    if (tipo === 'config') return { label: 'Configurar', className: 'auditoria-tipo-config' }
-    if (tipo === 'user') return { label: 'Usuario', className: 'auditoria-tipo-user' }
-    if (tipo === 'permission') return { label: 'Permisos', className: 'auditoria-tipo-permission' }
-    return { label: 'Sistema', className: 'auditoria-tipo-system' }
-  }
-
-  const iconoTipoAuditoria = (tipo: TipoEventoAuditoria) => {
-    if (tipo === 'create') return <Plus size={14} />
-    if (tipo === 'update') return <Pencil size={14} />
-    if (tipo === 'delete') return <Trash2 size={14} />
-    if (tipo === 'auth') return <LockKeyhole size={14} />
-    if (tipo === 'export') return <Download size={14} />
-    if (tipo === 'config') return <Settings size={14} />
-    if (tipo === 'user') return <Users size={14} />
-    if (tipo === 'permission') return <Power size={14} />
-    return <Activity size={14} />
-  }
 
   const exportarAuditoriaCsv = (rows: EventoAuditoria[], nombre: string) => {
     if (rows.length === 0) {
@@ -1758,7 +1597,7 @@ function App() {
       items: [
         { vista: 'reportes', texto: 'Reportes ejecutivos', icono: FileText },
         { vista: 'historial', texto: 'Historial', icono: History },
-        ...(permisos.canViewAudit ? [{ vista: 'auditoria' as Vista, texto: 'Auditoría', icono: Activity }] : []),
+        ...(permisos.canViewAudit ? [{ vista: 'auditoria' as Vista, texto: 'Bitácora', icono: Activity }] : []),
       ],
     },
     {
@@ -1941,7 +1780,14 @@ function App() {
           />
         )}
 
-        {vista === 'configuracion' && <Configuracion onGuardado={notificarExito} />}
+        {vista === 'configuracion' && (
+          <Configuracion
+            onGuardado={notificarExito}
+            onError={notificarError}
+            esAdmin={esSuperAdmin}
+            onRegistrarAuditoria={(accion, descripcion) => registrarEvento({ tipo: 'auth', accion, descripcion, modulo: 'Seguridad' })}
+          />
+        )}
 
         {vista === 'cuentas' && (
           <CuentasBancarias
@@ -2484,161 +2330,14 @@ function App() {
 
         {/* VISTA: AUDITORÍA Y TRAZABILIDAD (SOLO SUPER ADMIN) */}
         {vista === 'auditoria' && permisos.canViewAudit && (
-          <section className="seccion-vista">
-            <article className="tarjeta-panel">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                <div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                    <ClipboardList size={20} className="text-emerald-600" />
-                    Auditoría y Trazabilidad del Sistema
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Historial cronológico de eventos. Los registros no pueden modificarse ni eliminarse desde la aplicación.
-                  </p>
-                </div>
-                <div className="acciones-linea export-actions">
-                  <button className="export-action-button text-xs" onClick={() => void exportarAuditoriaExcel(auditoriaOrdenada, `auditoria-${format(new Date(), 'yyyyMMdd')}`)}>
-                    <Download size={14} /> Exportar Excel
-                  </button>
-                  <button className="export-action-button text-xs" onClick={() => exportarAuditoriaCsv(auditoriaOrdenada, `auditoria-${format(new Date(), 'yyyyMMdd')}`)}>
-                    <Download size={14} /> Exportar CSV
-                  </button>
-                </div>
-              </div>
-
-              {/* Filtros de Auditoría */}
-              <div className="auditoria-filtros grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-3 my-4">
-                <label className="sm:col-span-2">
-                  Buscar
-                  <input
-                    type="search"
-                    placeholder="Descripción, usuario, módulo o acción..."
-                    value={auditoriaTexto}
-                    onChange={(e) => setAuditoriaTexto(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Usuario
-                  <select value={auditoriaUsuario} onChange={(e) => setAuditoriaUsuario(e.target.value)}>
-                    <option value="todos">Todos los usuarios</option>
-                    {auditoriaUsuariosDisponibles.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Tipo de Acción
-                  <select
-                    value={auditoriaTipo}
-                    onChange={(e) => setAuditoriaTipo(e.target.value as 'todos' | TipoEventoAuditoria)}
-                  >
-                    <option value="todos">Todos los tipos</option>
-                    <option value="auth">Acceso / Biometría</option>
-                    <option value="create">Crear</option>
-                    <option value="update">Actualizar</option>
-                    <option value="delete">Eliminar</option>
-                    <option value="export">Exportación</option>
-                    <option value="user">Usuarios</option>
-                    <option value="permission">Permisos</option>
-                  </select>
-                </label>
-                <label>
-                  Módulo
-                  <select value={auditoriaModulo} onChange={(e) => setAuditoriaModulo(e.target.value)}>
-                    <option value="todos">Todos los módulos</option>
-                    {auditoriaModulosDisponibles.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Desde
-                  <input
-                    type="date"
-                    value={auditoriaDesde}
-                    onChange={(e) => setAuditoriaDesde(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Hasta
-                  <input
-                    type="date"
-                    value={auditoriaHasta}
-                    onChange={(e) => setAuditoriaHasta(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <div className="tabla-wrap">
-                <table className="responsive-table auditoria-tabla">
-                  <thead>
-                    <tr>
-                      <th><button className="ghost auditoria-sort" onClick={() => alternarOrdenAuditoria('fecha')}>Fecha</button></th>
-                      <th><button className="ghost auditoria-sort" onClick={() => alternarOrdenAuditoria('hora')}>Hora</button></th>
-                      <th><button className="ghost auditoria-sort" onClick={() => alternarOrdenAuditoria('usuario')}>Usuario</button></th>
-                      <th><button className="ghost auditoria-sort" onClick={() => alternarOrdenAuditoria('modulo')}>Módulo</button></th>
-                      <th><button className="ghost auditoria-sort" onClick={() => alternarOrdenAuditoria('accion')}>Acción</button></th>
-                      <th><button className="ghost auditoria-sort" onClick={() => alternarOrdenAuditoria('descripcion')}>Descripción</button></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {auditoriaPaginada.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="text-center text-xs text-slate-500 py-6">
-                          {qAuditoria.isPending ? 'Cargando eventos…' : 'No hay eventos para los filtros seleccionados.'}
-                        </td>
-                      </tr>
-                    )}
-                    {auditoriaPaginada.map((item) => {
-                      const tipoInfo = infoTipoAuditoria(item.tipo)
-                      return (
-                        <tr key={item.id}>
-                          <td data-label="Fecha">{formatoFechaAuditoria(item.createdAt)}</td>
-                          <td data-label="Hora">{formatoHoraAuditoria(item.createdAt)}</td>
-                          <td data-label="Usuario">{item.usuarioNombre || item.usuarioEmail || 'Usuario'}</td>
-                          <td data-label="Módulo">{item.modulo}</td>
-                          <td data-label="Acción">
-                            <span className={`auditoria-tipo ${tipoInfo.className}`}>
-                              {iconoTipoAuditoria(item.tipo)} {tipoInfo.label}
-                            </span>
-                          </td>
-                          <td data-label="Descripción">{item.descripcion}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {auditoriaTotalPaginas > 1 && (
-                <div className="flex items-center justify-between p-3 border-t border-slate-200 dark:border-slate-800 text-xs">
-                  <span className="text-slate-500">
-                    Página {auditoriaPagina} de {auditoriaTotalPaginas} ({auditoriaOrdenada.length} eventos)
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      className="ghost text-xs py-1 px-2.5"
-                      disabled={auditoriaPagina <= 1}
-                      onClick={() => setAuditoriaPagina((p) => Math.max(1, p - 1))}
-                    >
-                      Anterior
-                    </button>
-                    <button
-                      className="ghost text-xs py-1 px-2.5"
-                      disabled={auditoriaPagina >= auditoriaTotalPaginas}
-                      onClick={() => setAuditoriaPagina((p) => Math.min(auditoriaTotalPaginas, p + 1))}
-                    >
-                      Siguiente
-                    </button>
-                  </div>
-                </div>
-              )}
-            </article>
-          </section>
+          <Bitacora
+            usuarioId={usuarioActivo.id}
+            onError={notificarError}
+            onExportar={(formato, eventos) => {
+              const nombre = `bitacora-${format(new Date(), 'yyyyMMdd')}`
+              return formato === 'xlsx' ? exportarAuditoriaExcel(eventos, nombre) : exportarAuditoriaCsv(eventos, nombre)
+            }}
+          />
         )}
 
         {/* VISTA: GESTIÓN DE USUARIOS (SUPER ADMIN - OLMAN) */}

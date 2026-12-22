@@ -96,12 +96,24 @@ export const obtenerConfiguracionAuth = (): Promise<ConfiguracionAuthPublica> =>
     configuracionAuthCache = fetch(`${supabaseUrl}/auth/v1/settings`, {
       headers: { apikey: supabasePublishableKey as string },
     })
-      .then((r) => (r.ok ? r.json() : {}))
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
       .then((s: { passkeys_enabled?: boolean; disable_signup?: boolean }) => ({
         passkeysHabilitados: s.passkeys_enabled === true,
         registroPublico: s.disable_signup === false,
       }))
-      .catch(() => ({ passkeysHabilitados: false, registroPublico: false }))
+      .catch(() => {
+        // Un fallo de red no se guarda: la próxima consulta vuelve a intentarlo.
+        configuracionAuthCache = null
+        return { passkeysHabilitados: false, registroPublico: false }
+      })
   }
   return configuracionAuthCache
+}
+
+/** Obliga a leer de nuevo la configuración (p. ej. después de activar Passkeys en Supabase). */
+export const olvidarConfiguracionAuth = () => {
+  configuracionAuthCache = null
 }

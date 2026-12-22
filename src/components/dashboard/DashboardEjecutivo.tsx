@@ -335,7 +335,7 @@ export default function DashboardEjecutivo(props: DashboardProps) {
             </button>
             {puedeVerAuditoriaCompleta && (
               <button type="button" className="dm-acceso" onClick={() => onNavegar('auditoria')}>
-                <CalendarRange size={18} aria-hidden="true" /><span><strong>Auditoría</strong><small>Trazabilidad completa</small></span>
+                <CalendarRange size={18} aria-hidden="true" /><span><strong>Bitácora</strong><small>Trazabilidad completa</small></span>
               </button>
             )}
             {esSuperAdmin && (

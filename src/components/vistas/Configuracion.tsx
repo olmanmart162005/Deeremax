@@ -3,6 +3,7 @@ import { BarChart3, Check, ClipboardList, Home, Landmark, Monitor, Moon, RotateC
 import { aplicarTema, guardarPreferenciaTema, leerPreferenciaTema, resolverTema, type ModoTema } from '../../lib/tema'
 import { COLOR_PREDETERMINADO, COLORES, construirTokens, esHex, guardarColorAcento, leerColorAcento } from '../../lib/apariencia'
 import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar } from '../../lib/supabase'
+import { HuellaDispositivos } from '../HuellaDispositivos'
 import { IsotipoDeereMax } from '../auth/MarcaDeereMax'
 import { BUILD_APP, VERSION_APP } from '../../lib/version'
 
@@ -18,7 +19,17 @@ type Apariencia = { modo: ModoTema; color: string }
 const checkOscuro = (hex: string) => ['#F2B705', '#0EA5E9'].includes(hex.toUpperCase())
 
 /** Preferencias personales (se guardan en este dispositivo). Apariencia igual que en REGA. */
-export function Configuracion({ onGuardado }: { onGuardado: (msg: string) => void }) {
+export function Configuracion({
+  onGuardado,
+  onError,
+  esAdmin,
+  onRegistrarAuditoria,
+}: {
+  onGuardado: (msg: string) => void
+  onError: (msg: string) => void
+  esAdmin: boolean
+  onRegistrarAuditoria: (accion: string, descripcion: string) => Promise<void>
+}) {
   const leerGuardado = (): Apariencia => ({ modo: leerPreferenciaTema(), color: leerColorAcento() })
   const [guardado, setGuardado] = useState<Apariencia>(leerGuardado)
   const [a, setA] = useState<Apariencia>(guardado)
@@ -72,9 +83,17 @@ export function Configuracion({ onGuardado }: { onGuardado: (msg: string) => voi
       <header className="dm-vista-cabecera">
         <div>
           <h1 id="titulo-config"><Settings size={20} aria-hidden="true" /> Configuración</h1>
-          <p>Preferencias de apariencia y sesión de este dispositivo.</p>
+          <p>Huella, apariencia y sesión de este dispositivo.</p>
         </div>
       </header>
+
+      <HuellaDispositivos
+        className="dm-panel"
+        esAdmin={esAdmin}
+        onNotificarExito={onGuardado}
+        onNotificarError={onError}
+        onRegistrarAuditoria={onRegistrarAuditoria}
+      />
 
       <div className="dm-apariencia">
         <article className="dm-panel">
