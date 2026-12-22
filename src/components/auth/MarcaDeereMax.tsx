@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+
 /**
  * Logotipo oficial de DeereMax, sin modificaciones, dentro de una ficha blanca tipo
  * ícono de app para que se lea igual sobre fondos claros, oscuros o de vidrio.
@@ -16,21 +18,44 @@ export function IsotipoDeereMax({ className = '' }: { className?: string }) {
 
 /** Recorrido de cada pieza sobre el logotipo: trazo, grosor, inicio (ms) y duración (ms). */
 const TRAZOS: Array<[string, number, number, number]> = [
-  ['M82 214 C 104 122 188 28 396 92', 96, 60, 720], // arco verde superior
-  ['M400 380 C 300 470 150 470 82 294', 104, 180, 760], // arco verde inferior
-  ['M160 142 C 250 66 396 82 414 214', 84, 420, 640], // arco amarillo superior
-  ['M418 294 C 400 380 270 440 166 352', 84, 520, 640], // arco amarillo inferior
-  ['M6 252 H 506', 100, 800, 700], // DeereMax
+  ['M82 214 C 104 122 188 28 396 92', 96, 0, 640], // arco verde superior
+  ['M400 380 C 300 470 150 470 82 294', 104, 110, 660], // arco verde inferior
+  ['M160 142 C 250 66 396 82 414 214', 84, 330, 560], // arco amarillo superior
+  ['M418 294 C 400 380 270 440 166 352', 84, 420, 560], // arco amarillo inferior
+  ['M6 252 H 506', 100, 700, 620], // DeereMax
 ]
 
 /**
  * El logotipo se dibuja por trazos: una máscara revela la imagen oficial, que nunca se redibuja.
  * `dibujar={false}` lo muestra completo.
  */
-export function LogoTrazado({ dibujar = true }: { dibujar?: boolean }) {
+export function LogoTrazado({ dibujar = true, onCompleto }: { dibujar?: boolean; onCompleto?: () => void }) {
+  // El dibujo espera a que la imagen esté lista: si no, los trazos corren sobre un hueco vacío.
+  const [lista, setLista] = useState(false)
+  useEffect(() => {
+    if (!dibujar) return
+    const img = new Image()
+    img.src = LOGO_SIN_FONDO
+    const empezar = () => setLista(true)
+    img.decode().then(empezar, empezar)
+    const tope = window.setTimeout(empezar, 700)
+    return () => window.clearTimeout(tope)
+  }, [dibujar])
+
+  // Aviso de respaldo por si el navegador no emite el fin de la animación.
+  const completo = useRef(onCompleto)
+  useEffect(() => {
+    completo.current = onCompleto
+  }, [onCompleto])
+  useEffect(() => {
+    if (!lista) return
+    const t = window.setTimeout(() => completo.current?.(), 2400)
+    return () => window.clearTimeout(t)
+  }, [lista])
+
   if (!dibujar) return <img src={LOGO_SIN_FONDO} width={512} height={512} alt="DeereMax" draggable={false} />
   return (
-    <svg className="dml-trazado" viewBox="0 0 512 512" role="img" aria-label="DeereMax">
+    <svg className={`dml-trazado ${lista ? '' : 'en-espera'}`} viewBox="0 0 512 512" role="img" aria-label="DeereMax">
       <defs>
         {/* Los trazos de los arcos no revelan la franja del nombre */}
         <clipPath id="dml-arcos"><rect width="512" height="203" /><rect y="304" width="512" height="208" /></clipPath>
@@ -40,7 +65,7 @@ export function LogoTrazado({ dibujar = true }: { dibujar?: boolean }) {
               <path d={d} pathLength={1} strokeWidth={grosor} style={{ animationDelay: `${inicio}ms`, animationDuration: `${duracion}ms` }} />
             </g>
           ))}
-          <rect width="512" height="512" fill="#fff" />
+          <rect width="512" height="512" fill="#fff" onAnimationEnd={() => onCompleto?.()} />
         </mask>
       </defs>
       <image href={LOGO_SIN_FONDO} width="512" height="512" mask="url(#dml-mascara)" />

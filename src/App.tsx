@@ -79,12 +79,13 @@ import {
   obtenerPermisos,
   validarPermisoEscritura,
 } from './services/permisos'
+import { procesarEnlaceRecuperacion } from './services/recuperacion'
 import { passkeysDisponibles } from './services/passkeys'
 import { ReporteEmpaque } from './components/ReporteEmpaque'
 import { Avatar } from './components/Avatar'
 import { ImageUploadField } from './components/ImageUploadField'
 import { ModalPerfilUsuario } from './components/ModalPerfilUsuario'
-import { SplashScreen } from './components/SplashScreen'
+import { SalidaCarga, SplashScreen } from './components/SplashScreen'
 import { PromptConfigurarBiometria } from './components/PromptConfigurarBiometria'
 import { CentroNotificaciones } from './components/CentroNotificaciones'
 import { BottomNavigation } from './components/BottomNavigation'
@@ -95,7 +96,10 @@ import { subirImagenASupabase, eliminarImagenDeSupabase } from './services/image
 // Módulos pesados o poco frecuentes se cargan bajo demanda (code splitting).
 const CentroSeguridad = lazy(() => import('./components/CentroSeguridad').then((m) => ({ default: m.CentroSeguridad })))
 const GestionUsuarios = lazy(() => import('./components/GestionUsuarios').then((m) => ({ default: m.GestionUsuarios })))
-const DashboardEjecutivo = lazy(() => import('./components/dashboard/DashboardEjecutivo'))
+const cargarDashboard = () => import('./components/dashboard/DashboardEjecutivo')
+const DashboardEjecutivo = lazy(cargarDashboard)
+/** Espera máxima por los datos antes de abrir la app; la carga completa no pasa de unos 3 segundos. */
+const TOPE_CARGA_MS = 2000
 import {
   computeDailyTotals,
   computeWeeklyTotals,
@@ -358,6 +362,8 @@ function CargandoVista() {
 function App() {
   const queryClient = useQueryClient()
   const [splashCompletado, setSplashCompletado] = useState(false)
+  const [cargaInicial, setCargaInicial] = useState(true)
+  const [topeCarga, setTopeCarga] = useState(false)
   const [hojaMasAbierta, setHojaMasAbierta] = useState(false)
   const cerrarHojaMas = useCallback(() => setHojaMasAbierta(false), [])
   const [sesion, setSesion] = useState<Session | null>(null)
@@ -428,8 +434,11 @@ function App() {
     }
 
     let activo = true
-    void supabase.auth.getSession().then(({ data }) => {
+    void procesarEnlaceRecuperacion().then(async (enlace) => {
+      const { data } = await supabase.auth.getSession()
       if (!activo) return
+      if (enlace === 'recuperar') setModoRecuperacion(true)
+      if (enlace === 'invalido') setMensajeLogin('Ese enlace ya se usó o venció. Toca “¿Olvidaste tu contraseña?” para pedir otro.')
       setSesion(data.session)
       sesionPreviaRef.current = data.session?.user.id ?? null
       setSesionCargada(true)
@@ -439,7 +448,6 @@ function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, updatedSession) => {
       setSesion(updatedSession)
-      setSesionCargada(true)
 
       if (event === 'PASSWORD_RECOVERY') {
         setModoRecuperacion(true)
@@ -1492,6 +1500,20 @@ function App() {
     notificarExito('Excel exportado con éxito.')
   }
 
+  // La carga se retira cuando el logotipo terminó de dibujarse y la app tiene con qué abrir.
+  const datosListos = !qProductores.isPending && !qReportesGlobal.isPending
+  const listaParaAbrir =
+    splashCompletado && sesionCargada && (!usuarioActivo || (!qPerfilUsuario.isPending && (datosListos || topeCarga)))
+  if (cargaInicial && listaParaAbrir) setCargaInicial(false)
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setTopeCarga(true), TOPE_CARGA_MS)
+    return () => window.clearTimeout(t)
+  }, [])
+  useEffect(() => {
+    if (usuarioActivo) void cargarDashboard()
+  }, [usuarioActivo])
+
   const preview = useMemo(
     () =>
       computeDailyTotals({
@@ -1510,7 +1532,7 @@ function App() {
   const estadoPreview = infoRendimiento(preview.rendimientoA, preview.rendimientoH)
 
   // 1. Splash inicial
-  if (!splashCompletado || !sesionCargada) {
+  if (cargaInicial) {
     return <SplashScreen onFinish={() => setSplashCompletado(true)} />
   }
 
@@ -1613,6 +1635,7 @@ function App() {
 
   return (
     <div className={`dm-app ${menuAbierto ? 'menu-abierto' : ''}`}>
+      <SalidaCarga />
       <a href="#contenido-principal" className="skip-link">Saltar al contenido</a>
       <header className="barra-superior print-hidden">
         <button
@@ -1981,13 +2004,13 @@ function App() {
             onCerrar={() => setListaProductoresAbierta(false)}
             onExito={notificarExito}
             onError={notificarError}
-            onExportado={(formato, archivo, total) => {
+            onExportado={(archivo, total) => {
               void registrarEvento({
                 tipo: 'export',
-                accion: `EXPORT_${formato.toUpperCase()}_LISTA_PRODUCTORES`,
-                descripcion: `Se exportó la lista de productores (${total}) en ${formato.toUpperCase()} (${archivo}).`,
+                accion: 'EXPORT_PDF_LISTA_PRODUCTORES',
+                descripcion: `Se exportó la lista de productores (${total}) en PDF (${archivo}).`,
                 modulo: 'Productores',
-                metadata: { archivo, formato, total },
+                metadata: { archivo, formato: 'pdf', total },
               })
             }}
           />

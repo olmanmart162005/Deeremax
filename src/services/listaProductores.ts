@@ -1,6 +1,7 @@
 /**
- * Lista de productores para imprimir: define las columnas (compartidas por la vista previa,
- * la imagen y el PDF) y dibuja el PDF como texto real, con varias páginas si hace falta.
+ * Lista de productores en PDF (texto real, varias páginas si hace falta).
+ * Cada trazo se dibuja en el PDF y a la vez se anota en `paginas`: la vista previa pinta esas
+ * mismas anotaciones, así que lo que se ve en pantalla es exactamente lo que se descarga.
  */
 import type { Productor } from '../types'
 import { estaActivo } from './productores'
@@ -53,11 +54,30 @@ const cargarLogo = async (): Promise<Uint8Array | null> => {
   }
 }
 
-export const exportarListaProductoresPdf = async (
+type Rgb = [number, number, number]
+
+/** Trazo de la hoja, en milímetros. */
+export type Trazo =
+  | { tipo: 'caja'; x: number; y: number; ancho: number; alto: number; relleno?: string; borde?: string }
+  | { tipo: 'texto'; x: number; y: number; lineas: string[]; interlineado: number; cuerpo: number; negrita: boolean; color: string; ancla: 'start' | 'middle' | 'end' }
+  | { tipo: 'logo'; x: number; y: number; ancho: number; alto: number }
+
+export type ListaPdf = { archivo: File; ancho: number; alto: number; paginas: Trazo[][] }
+
+const PT_A_MM = 25.4 / 72
+const css = (c: Rgb) => `rgb(${c.join(' ')})`
+const VERDE: Rgb = [31, 111, 61]
+const TINTA: Rgb = [15, 23, 42]
+const GRIS: Rgb = [100, 116, 139]
+const LINEA: Rgb = [203, 213, 225]
+const FRANJA: Rgb = [241, 245, 249]
+const AMBAR: Rgb = [180, 83, 9]
+const BLANCO: Rgb = [255, 255, 255]
+
+export const generarListaPdf = async (
   productores: Productor[],
-  meta: { titulo: string; fecha: string },
-  fileName: string,
-) => {
+  meta: { titulo: string; fecha: string; archivo: string },
+): Promise<ListaPdf> => {
   const [{ default: jsPDF }, logo] = await Promise.all([import('jspdf'), cargarLogo()])
   const { columnas, filas } = construirLista(productores)
 
@@ -65,12 +85,35 @@ export const exportarListaProductoresPdf = async (
   pdf.setProperties({ title: meta.titulo, author: 'DeereMax' })
   const ancho = pdf.internal.pageSize.getWidth()
   const alto = pdf.internal.pageSize.getHeight()
+  const paginas: Trazo[][] = [[]]
+  let hoja = paginas[0]
+
+  const caja = (x: number, y: number, w: number, h: number, o: { relleno?: Rgb; borde?: Rgb }) => {
+    if (o.relleno) pdf.setFillColor(...o.relleno).rect(x, y, w, h, 'F')
+    if (o.borde) pdf.setDrawColor(...o.borde).setLineWidth(0.2).rect(x, y, w, h, 'S')
+    hoja.push({ tipo: 'caja', x, y, ancho: w, alto: h, relleno: o.relleno && css(o.relleno), borde: o.borde && css(o.borde) })
+  }
+  const texto = (
+    lineas: string[],
+    x: number,
+    y: number,
+    o: { cuerpo: number; negrita?: boolean; color: Rgb; alinear?: 'left' | 'center' | 'right' },
+  ) => {
+    const alinear = o.alinear ?? 'left'
+    pdf.setFont('helvetica', o.negrita ? 'bold' : 'normal').setFontSize(o.cuerpo).setTextColor(...o.color)
+    pdf.text(lineas, x, y, { align: alinear })
+    hoja.push({
+      tipo: 'texto', x, y, lineas, cuerpo: o.cuerpo * PT_A_MM, negrita: Boolean(o.negrita), color: css(o.color),
+      interlineado: o.cuerpo * PT_A_MM * pdf.getLineHeightFactor(),
+      ancla: alinear === 'center' ? 'middle' : alinear === 'right' ? 'end' : 'start',
+    })
+  }
+
   const margen = 10
   const limite = alto - 16
   const util = ancho - margen * 2
   const pesoTotal = columnas.reduce((s, c) => s + c.peso, 0)
   const anchos = columnas.map((c) => (c.peso / pesoTotal) * util)
-  const linea = 4
   let y = margen
 
   if (logo) {
@@ -78,28 +121,25 @@ export const exportarListaProductoresPdf = async (
     const altoLogo = 18
     const anchoLogo = (altoLogo * width) / height
     pdf.addImage(logo, 'JPEG', (ancho - anchoLogo) / 2, y, anchoLogo, altoLogo)
-    y += altoLogo + 6
-  } else {
-    y += 6
+    hoja.push({ tipo: 'logo', x: (ancho - anchoLogo) / 2, y, ancho: anchoLogo, alto: altoLogo })
+    y += altoLogo
   }
-  pdf.setFont('helvetica', 'bold').setFontSize(13).setTextColor(15, 23, 42)
-  pdf.text(meta.titulo.toUpperCase(), ancho / 2, y, { align: 'center' })
+  y += 6
+  texto([meta.titulo.toUpperCase()], ancho / 2, y, { cuerpo: 13, negrita: true, color: TINTA, alinear: 'center' })
   y += 5
-  pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(71, 85, 105)
-  pdf.text(`Total: ${filas.length}  ·  Fecha de generación: ${meta.fecha}`, ancho / 2, y, { align: 'center' })
+  texto([`Total: ${filas.length}  ·  Fecha de generación: ${meta.fecha}`], ancho / 2, y, { cuerpo: 9, color: GRIS, alinear: 'center' })
   y += 5
 
-  const celda = (texto: string | string[], i: number, x: number, base: number) => {
+  const celda = (lineas: string[], i: number, x: number, base: number, o: { cuerpo: number; negrita?: boolean; color: Rgb }) => {
     const centrada = columnas[i].centrada
-    pdf.text(texto, centrada ? x + anchos[i] / 2 : x + 2, base, { align: centrada ? 'center' : 'left' })
+    texto(lineas, centrada ? x + anchos[i] / 2 : x + 2, base, { ...o, alinear: centrada ? 'center' : 'left' })
   }
 
   const encabezado = () => {
-    pdf.setFillColor(31, 111, 61).rect(margen, y, util, 8, 'F')
-    pdf.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(255, 255, 255)
+    caja(margen, y, util, 8, { relleno: VERDE })
     let x = margen
     columnas.forEach((c, i) => {
-      celda(c.titulo, i, x, y + 5.2)
+      celda([c.titulo], i, x, y + 5.2, { cuerpo: 8.5, negrita: true, color: BLANCO })
       x += anchos[i]
     })
     y += 8
@@ -112,32 +152,31 @@ export const exportarListaProductoresPdf = async (
       pdf.setFont('helvetica', c.clave === 'nombre' ? 'bold' : 'normal').setFontSize(9)
       return pdf.splitTextToSize(fila[c.clave], anchos[i] - 4) as string[]
     })
-    const altoFila = Math.max(...textos.map((t) => t.length)) * linea + 3
+    const altoFila = Math.max(...textos.map((t) => t.length)) * 4 + 3
     if (y + altoFila > limite) {
       pdf.addPage()
+      hoja = []
+      paginas.push(hoja)
       y = margen
       encabezado()
     }
-    if (n % 2 === 1) pdf.setFillColor(241, 245, 249).rect(margen, y, util, altoFila, 'F')
-    pdf.setDrawColor(203, 213, 225).setLineWidth(0.2)
+    if (n % 2 === 1) caja(margen, y, util, altoFila, { relleno: FRANJA })
     let x = margen
     columnas.forEach((c, i) => {
-      pdf.rect(x, y, anchos[i], altoFila, 'S')
-      pdf.setFont('helvetica', c.clave === 'nombre' ? 'bold' : 'normal').setFontSize(9)
-      if (fila[c.clave] === 'Sin registrar') pdf.setTextColor(180, 83, 9)
-      else pdf.setTextColor(15, 23, 42)
-      celda(textos[i], i, x, y + 4.6)
+      caja(x, y, anchos[i], altoFila, { borde: LINEA })
+      celda(textos[i], i, x, y + 4.6, { cuerpo: 9, negrita: c.clave === 'nombre', color: fila[c.clave] === 'Sin registrar' ? AMBAR : TINTA })
       x += anchos[i]
     })
     y += altoFila
   })
 
-  const paginas = pdf.getNumberOfPages()
-  for (let i = 1; i <= paginas; i += 1) {
-    pdf.setPage(i)
-    pdf.setFont('helvetica', 'normal').setFontSize(8).setTextColor(100, 116, 139)
-    pdf.text('DeereMax', margen, alto - 8)
-    pdf.text(`Página ${i} de ${paginas}`, ancho - margen, alto - 8, { align: 'right' })
-  }
-  pdf.save(fileName)
+  paginas.forEach((p, i) => {
+    pdf.setPage(i + 1)
+    hoja = p
+    texto(['DeereMax'], margen, alto - 8, { cuerpo: 8, color: GRIS })
+    texto([`Página ${i + 1} de ${paginas.length}`], ancho - margen, alto - 8, { cuerpo: 8, color: GRIS, alinear: 'right' })
+  })
+
+  const archivo = new File([pdf.output('blob')], meta.archivo, { type: 'application/pdf' })
+  return { archivo, ancho, alto, paginas }
 }

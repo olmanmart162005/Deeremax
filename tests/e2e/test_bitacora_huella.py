@@ -149,6 +149,45 @@ def t_login(browser, passkeys):
     page.context.close()
 
 
+def t_recuperar(browser):
+    """El enlace del correo se abre en un navegador que nunca pidió el cambio (el caso de la app instalada)."""
+    page, _ = arnes.abrir(browser, None, 390, 844, movil=True)
+    pedidos = []
+    page.on('request', lambda r: pedidos.append((r.method, r.url, r.post_data_json)) if r.method in ('POST', 'PUT') and '/auth/v1/' in r.url else None)
+    page.get_by_role('button', name='¿Olvidaste tu contraseña?').click(timeout=10000)
+    page.locator('#dml-correo-rec').fill('operador.prueba@ejemplo.test')
+    page.get_by_role('button', name='Enviar enlace').click()
+    expect(page.get_by_text('Si el correo está registrado')).to_be_visible()
+    m, url, cuerpo = next(p for p in pedidos if '/recover' in p[1])
+    assert 'redirect_to=http' in url and not cuerpo.get('code_challenge'), (url, cuerpo)
+    page.context.close()
+
+    s = arnes.sesion_falsa('Operador')
+    ruta = f"/#access_token={s['access_token']}&refresh_token=r&expires_in=3600&token_type=bearer&type=recovery"
+    page, sim = arnes.abrir(browser, None, 390, 844, movil=True)
+    sim.rol = 'Operador'
+    page.goto('about:blank')
+    page.on('request', lambda r: pedidos.append((r.method, r.url, r.post_data_json)) if r.method == 'PUT' else None)
+    page.goto(arnes.BASE_URL + ruta)
+    expect(page.get_by_role('heading', name='Nueva contraseña')).to_be_visible(timeout=10000)
+    assert 'access_token' not in page.url, page.url
+    page.wait_for_timeout(1200)
+    capturar(page, 'nueva-contrasena')
+    page.locator('#dml-nueva').fill('solo-para-prueba-1')
+    page.locator('#dml-confirmar').fill('solo-para-prueba-1')
+    page.get_by_role('button', name='Guardar contraseña').click()
+    page.wait_for_selector('.dm-dashboard', timeout=15000)
+    assert any(m == 'PUT' and '/user' in u for m, u, _ in pedidos), 'no se guardó'
+    assert not sim.errores, sim.errores
+    page.context.close()
+
+    page, _ = arnes.abrir(browser, None, 390, 844, movil=True)
+    page.goto('about:blank')
+    page.goto(arnes.BASE_URL + '/#error=access_denied&error_code=otp_expired&error_description=x')
+    expect(page.get_by_text('Ese enlace ya se usó o venció')).to_be_visible(timeout=10000)
+    page.context.close()
+
+
 if __name__ == '__main__':
     srv = base.servir()
     try:
@@ -160,6 +199,7 @@ if __name__ == '__main__':
             caso('Huella · pendiente en Supabase y "Comprobar de nuevo"', t_huella_pendiente, b)
             caso('Login · logotipo centrado; sin Passkeys no ofrece huella', lambda br: t_login(br, False), b)
             caso('Login · con Passkeys activo ofrece huella', lambda br: t_login(br, True), b)
+            caso('Contraseña · el enlace del correo funciona en cualquier navegador', t_recuperar, b)
             b.close()
     finally:
         srv.shutdown()

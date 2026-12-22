@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Eye, EyeOff, Fingerprint, Loader2, LockKeyhole, Mail, Send } from 'lucide-react'
 import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar, supabase } from '../../lib/supabase'
 import { diagnosticarBiometria, iniciarSesionConPasskey, MENSAJES_BIOMETRIA, type EstadoBiometria } from '../../services/passkeys'
+import { solicitarRecuperacion } from '../../services/recuperacion'
 import { AccesoVidrio } from './AccesoVidrio'
 
 const MAX_INTENTOS = 5
@@ -92,12 +93,14 @@ export function PantallaLogin({ mensajeInicial }: Props) {
     setInfo('')
     if (!supabase) return
     setProcesando(true)
-    await supabase.auth.resetPasswordForEmail(correo.trim().toLowerCase(), {
-      redirectTo: `${window.location.origin}/`,
-    })
+    const { error: err } = await solicitarRecuperacion(correo.trim().toLowerCase())
     setProcesando(false)
+    if (err?.status === 429) {
+      setError('Pediste varios enlaces seguidos. Espera unos minutos e intenta otra vez.')
+      return
+    }
     // Respuesta idéntica exista o no la cuenta (evita enumeración de usuarios).
-    setInfo('Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Ábrelo en este mismo navegador.')
+    setInfo('Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Revisa también el correo no deseado.')
   }
 
   const onBiometria = async () => {
@@ -212,7 +215,7 @@ export function PantallaLogin({ mensajeInicial }: Props) {
 
       <div className="dml-panel dml-panel-recuperar" aria-hidden={enLogin}>
         <form className="login-form" onSubmit={onRecuperar}>
-          <p className="dml-ayuda">Escribe el correo de tu cuenta. Si está registrado, te llegará un enlace para crear una contraseña nueva; ábrelo en este mismo navegador.</p>
+          <p className="dml-ayuda">Escribe el correo de tu cuenta. Si está registrado, te llegará un enlace para crear una contraseña nueva.</p>
           <div className="dml-campo">
             <label htmlFor="dml-correo-rec" className="dml-etiqueta">Correo electrónico</label>
             <div className="dml-input-caja">

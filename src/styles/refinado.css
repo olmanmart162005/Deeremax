@@ -13,9 +13,6 @@ html.dark {
   --linea-control: rgba(255, 255, 255, 0.14);
 }
 
-.dm-app { animation: dm-entra 0.35s ease; }
-@keyframes dm-entra { from { opacity: 0; } to { opacity: 1; } }
-
 /* ─── Canto de vidrio: la luz recorre el borde de las piezas flotantes ─── */
 .menu-lateral::after,
 .bottom-navigation-bar::after,
@@ -197,6 +194,5 @@ html.dark .dm-huella-icono { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dm-app { animation: none; }
   .dm-app button:not(:disabled):active { transform: none; }
 }

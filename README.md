@@ -77,3 +77,8 @@ Las huellas quedan ligadas a ese dominio: si cambia, cada persona tiene que regi
 
 `public/logo-deeremax-transparente.webp` sale del logotipo oficial con `python scripts/generar-logo-transparente.py`
 (solo quita el fondo blanco). Se usa en la pantalla de carga y en el login.
+
+## Recuperación de contraseña
+
+En Supabase → Authentication → URL Configuration: Site URL `https://deeremax.vercel.app` y Redirect URL
+`https://deeremax.vercel.app/**`. Con el valor de fábrica (`localhost:3000`) el enlace del correo no abre.

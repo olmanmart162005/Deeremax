@@ -1,5 +1,5 @@
-/** Lo que tarda en dibujarse el logotipo (ver TRAZOS en MarcaDeereMax.tsx). */
-export const DURACION_TRAZADO_MS = 1650
+/** Pausa con el logotipo completo antes de seguir. */
+export const PAUSA_COMPLETO_MS = 180
 
 export const movimientoReducido = () =>
   typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)

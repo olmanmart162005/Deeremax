@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { LogoDifuminado, LogoTrazado } from './MarcaDeereMax'
-import { DURACION_TRAZADO_MS, movimientoReducido, vieneDeLaCarga } from './introAcceso'
+import { PAUSA_COMPLETO_MS, movimientoReducido, vieneDeLaCarga } from './introAcceso'
 import { ThemeToggle } from '../ThemeToggle'
 import './acceso.css'
 
@@ -15,7 +15,7 @@ type Props = {
 
 /**
  * Estructura de las pantallas de acceso: el logotipo se dibuja en el centro, crece y se
- * difumina detrás de una tarjeta de vidrio. Tocar la pantalla salta la animación.
+ * difumina detrás de una tarjeta de vidrio.
  */
 export function AccesoVidrio({ vista = 'login', onVolver, children, titulo, detalle }: Props) {
   const [dibujar] = useState(() => !movimientoReducido() && !vieneDeLaCarga())
@@ -23,10 +23,13 @@ export function AccesoVidrio({ vista = 'login', onVolver, children, titulo, deta
   const raizRef = useRef<HTMLElement>(null)
   const hojaRef = useRef<HTMLElement>(null)
 
+  const [dibujado, setDibujado] = useState(!dibujar)
+
   useEffect(() => {
-    const t = window.setTimeout(() => setFase('lista'), dibujar ? DURACION_TRAZADO_MS : 60)
+    if (!dibujado) return
+    const t = window.setTimeout(() => setFase('lista'), dibujar ? PAUSA_COMPLETO_MS : 60)
     return () => window.clearTimeout(t)
-  }, [dibujar])
+  }, [dibujado, dibujar])
 
   // En el celular el logotipo se centra en el espacio que deja libre la tarjeta.
   useLayoutEffect(() => {
@@ -40,10 +43,10 @@ export function AccesoVidrio({ vista = 'login', onVolver, children, titulo, deta
   }, [])
 
   return (
-    <main ref={raizRef} className="dml" data-fase={fase} data-vista={vista} onPointerDown={() => setFase('lista')}>
+    <main ref={raizRef} className="dml" data-fase={fase} data-vista={vista}>
       <div className="dml-luz" aria-hidden="true" />
       <div className="dml-logo-fondo" aria-hidden="true"><LogoDifuminado /></div>
-      <div className="dml-logo"><LogoTrazado dibujar={dibujar} /></div>
+      <div className="dml-logo"><LogoTrazado dibujar={dibujar} onCompleto={() => setDibujado(true)} /></div>
 
       {onVolver && (
         <button type="button" className="dml-pastilla dml-volver" onClick={onVolver} tabIndex={vista !== 'login' ? 0 : -1} aria-hidden={vista === 'login'}>
