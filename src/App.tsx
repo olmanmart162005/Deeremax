@@ -40,7 +40,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase, supabaseConfigError } from './lib/supabase'
+import { supabase, supabaseConfigError, cerrarSesionLocal } from './lib/supabase'
 import type {
   DetalleReporte,
   EntryFormState,
@@ -80,13 +80,15 @@ import {
   validarPermisoEscritura,
 } from './services/permisos'
 import { procesarEnlaceRecuperacion } from './services/recuperacion'
-import { passkeysDisponibles } from './services/passkeys'
+import { debeActivarHuella } from './services/passkeys'
+import { marcarActividad, sesionVencida, useCierrePorInactividad } from './services/inactividad'
+import { AvisoInactividad } from './components/AvisoInactividad'
+import { PantallaActivarHuella } from './components/auth/PantallaActivarHuella'
 import { ReporteEmpaque } from './components/ReporteEmpaque'
 import { Avatar } from './components/Avatar'
 import { ImageUploadField } from './components/ImageUploadField'
 import { ModalPerfilUsuario } from './components/ModalPerfilUsuario'
 import { SalidaCarga, SplashScreen } from './components/SplashScreen'
-import { PromptConfigurarBiometria } from './components/PromptConfigurarBiometria'
 import { CentroNotificaciones } from './components/CentroNotificaciones'
 import { BottomNavigation } from './components/BottomNavigation'
 import { ThemeToggle } from './components/ThemeToggle'
@@ -100,6 +102,7 @@ const cargarDashboard = () => import('./components/dashboard/DashboardEjecutivo'
 const DashboardEjecutivo = lazy(cargarDashboard)
 /** Espera máxima por los datos antes de abrir la app; la carga completa no pasa de unos 3 segundos. */
 const TOPE_CARGA_MS = 2000
+const MENSAJE_INACTIVIDAD = 'Tu sesión se cerró por 15 minutos sin uso. Entra de nuevo.'
 import {
   computeDailyTotals,
   computeWeeklyTotals,
@@ -370,11 +373,13 @@ function App() {
   const [sesionCargada, setSesionCargada] = useState(false)
   const [modoRecuperacion, setModoRecuperacion] = useState(false)
   const [mensajeLogin, setMensajeLogin] = useState<string | null>(null)
+  const [avisoLogin, setAvisoLogin] = useState<string | null>(null)
+  /** Cuenta ya revisada y si le falta activar la huella. */
+  const [huella, setHuella] = useState<{ usuarioId: string; falta: boolean } | null>(null)
   const [vista, setVista] = useState<Vista>('inicio')
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false)
   const menuUsuarioRef = useRef<HTMLDivElement>(null)
-  const [mostrarPromptBiometria, setMostrarPromptBiometria] = useState(false)
 
   const [filtro, setFiltro] = useState<FiltroRango>('semana')
   const [mesSeleccionado, setMesSeleccionado] = useState(format(startOfMonth(new Date()), 'yyyy-MM'))
@@ -435,8 +440,17 @@ function App() {
 
     let activo = true
     void procesarEnlaceRecuperacion().then(async (enlace) => {
+      // Al abrir la app después de 15 minutos sin uso no se restaura la sesión guardada.
+      if (enlace === null && sesionVencida()) {
+        const { data: previa } = await supabase.auth.getSession()
+        if (previa.session) {
+          await cerrarSesionLocal()
+          if (activo) setMensajeLogin(MENSAJE_INACTIVIDAD)
+        }
+      }
       const { data } = await supabase.auth.getSession()
       if (!activo) return
+      if (data.session) marcarActividad()
       if (enlace === 'recuperar') setModoRecuperacion(true)
       if (enlace === 'invalido') setMensajeLogin('Ese enlace ya se usó o venció. Toca “¿Olvidaste tu contraseña?” para pedir otro.')
       setSesion(data.session)
@@ -456,7 +470,9 @@ function App() {
       if (event === 'SIGNED_IN' && updatedSession) {
         const actualId = updatedSession.user.id
         if (sesionPreviaRef.current !== actualId) {
+          marcarActividad()
           setMensajeLogin(null)
+          setAvisoLogin(null)
           setVista('inicio')
           // Diferido: no se deben llamar métodos de Supabase dentro del callback de auth.
           window.setTimeout(() => {
@@ -474,11 +490,6 @@ function App() {
               .update({ ultimo_acceso: new Date().toISOString() })
               .eq('id', actualId)
               .then(() => undefined)
-            void passkeysDisponibles().then(async (ok) => {
-              if (!ok) return
-              const { data } = await supabase.auth.passkey.list()
-              if ((data ?? []).length === 0) setMostrarPromptBiometria(true)
-            })
           }, 0)
         }
       }
@@ -662,6 +673,8 @@ function App() {
   }, [menuUsuarioAbierto])
 
   const cerrarSesionUsuario = async () => {
+    setMensajeLogin(null)
+    setAvisoLogin(null)
     setMenuAbierto(false)
     setMenuUsuarioAbierto(false)
     await registrarEvento({
@@ -672,13 +685,48 @@ function App() {
     })
     if (supabase) {
       // scope 'local': cierra este dispositivo. "Cerrar otras sesiones" está en el Centro de Seguridad.
-      await supabase.auth.signOut({ scope: 'local' })
+      await cerrarSesionLocal()
     }
     setSesion(null)
     setVista('inicio')
     queryClient.clear()
     notificarExito('Sesión cerrada.')
   }
+
+  const salirCon = async (evento: { accion: string; descripcion: string }, aviso: { error?: string; exito?: string }) => {
+    // El registro no debe retrasar el cierre si no hay red.
+    await Promise.race([
+      registrarEvento({ tipo: 'auth', modulo: 'Autenticación', ...evento }),
+      new Promise((r) => window.setTimeout(r, 1500)),
+    ])
+    // Antes de cerrar: el login toma el mensaje en cuanto aparece.
+    setMensajeLogin(aviso.error ?? null)
+    setAvisoLogin(aviso.exito ?? null)
+    await cerrarSesionLocal()
+    setSesion(null)
+    setVista('inicio')
+    queryClient.clear()
+  }
+
+  const segundosParaCerrar = useCierrePorInactividad(Boolean(usuarioActivo), () => {
+    void salirCon({ accion: 'SESION_INACTIVA', descripcion: 'La sesión se cerró por 15 minutos sin uso.' }, { error: MENSAJE_INACTIVIDAD })
+  })
+
+  // Toda cuenta debe tener su huella: se revisa una vez por sesión.
+  const usuarioActivoId = usuarioActivo?.id
+  useEffect(() => {
+    if (!usuarioActivoId) return
+    let vivo = true
+    const terminar = (falta: boolean) => vivo && setHuella((h) => (h?.usuarioId === usuarioActivoId ? h : { usuarioId: usuarioActivoId, falta }))
+    void debeActivarHuella().then(terminar)
+    const tope = window.setTimeout(() => terminar(false), 6000) // sin respuesta: no se bloquea la entrada
+    return () => {
+      vivo = false
+      window.clearTimeout(tope)
+      setHuella(null)
+    }
+  }, [usuarioActivoId])
+  const huellaRevisada = huella?.usuarioId === usuarioActivoId
 
   const productoresActivos = useMemo(() => {
     const lista = qProductores.data ?? []
@@ -1503,7 +1551,7 @@ function App() {
   // La carga se retira cuando el logotipo terminó de dibujarse y la app tiene con qué abrir.
   const datosListos = !qProductores.isPending && !qReportesGlobal.isPending
   const listaParaAbrir =
-    splashCompletado && sesionCargada && (!usuarioActivo || (!qPerfilUsuario.isPending && (datosListos || topeCarga)))
+    splashCompletado && sesionCargada && (!usuarioActivo || (!qPerfilUsuario.isPending && huellaRevisada && (datosListos || topeCarga)))
   if (cargaInicial && listaParaAbrir) setCargaInicial(false)
 
   useEffect(() => {
@@ -1557,7 +1605,7 @@ function App() {
   // 3. Sin sesión autenticada en Supabase -> login (no existen accesos alternativos)
   if (!usuarioActivo) {
     return (
-      <PantallaLogin mensajeInicial={mensajeLogin} />
+      <PantallaLogin mensajeInicial={mensajeLogin} avisoInicial={avisoLogin} />
     )
   }
 
@@ -1592,6 +1640,30 @@ function App() {
       <PantallaAccesoPendiente
         email={usuarioActivo.email ?? ''}
         inactivo={qPerfilUsuario.data?.estado === 'inactivo'}
+        onCerrarSesion={() => void cerrarSesionUsuario()}
+      />
+    )
+  }
+
+  // 6. Cuenta sin huella: se activa aquí y se vuelve al login para entrar con ella
+  if (!huellaRevisada) {
+    return (
+      <div className="pantalla-carga-perfil">
+        <CargandoVista />
+      </div>
+    )
+  }
+  if (huella?.falta) {
+    return (
+      <PantallaActivarHuella
+        nombre={usuarioNombre.split(' ')[0]}
+        onActivada={() =>
+          salirCon(
+            { accion: 'BIOMETRIA_REGISTRADA', descripcion: 'Se activó la huella al iniciar sesión.' },
+            { exito: 'Huella activada. Ahora entra con ella.' },
+          )
+        }
+        onOmitir={() => setHuella({ usuarioId: usuarioActivo.id, falta: false })}
         onCerrarSesion={() => void cerrarSesionUsuario()}
       />
     )
@@ -1636,6 +1708,7 @@ function App() {
   return (
     <div className={`dm-app ${menuAbierto ? 'menu-abierto' : ''}`}>
       <SalidaCarga />
+      {segundosParaCerrar !== null && <AvisoInactividad segundos={segundosParaCerrar} />}
       <a href="#contenido-principal" className="skip-link">Saltar al contenido</a>
       <header className="barra-superior print-hidden">
         <button
@@ -2433,21 +2506,6 @@ function App() {
         puedeCapturar={permisos.canEditReports}
       />
 
-      {/* Modal Prompt de Registro de Biometría tras primer login */}
-      <PromptConfigurarBiometria
-        abierto={mostrarPromptBiometria}
-        onCerrar={() => setMostrarPromptBiometria(false)}
-        onBiometriaConfigurada={() => {
-          void registrarEvento({
-            tipo: 'auth',
-            accion: 'BIOMETRIA_REGISTRADA',
-            descripcion: 'Se registró una passkey biométrica tras el inicio de sesión.',
-            modulo: 'Seguridad',
-          })
-        }}
-        onNotificarExito={notificarExito}
-        onNotificarError={notificarError}
-      />
 
       {/* Modal Productor */}
       {modalProductorAbierto && (

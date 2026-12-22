@@ -1,5 +1,6 @@
 import { obtenerConfiguracionAuth, supabase } from '../lib/supabase'
 import type { PasskeyRegistrada } from '../types'
+import { recordarHuella } from './huellaDispositivo'
 
 /**
  * Biometría (huella, Face ID, Windows Hello) mediante Passkeys de Supabase Auth.
@@ -72,13 +73,18 @@ export const detectarNombreDispositivo = (): string => {
   return `${os} · ${navegador}`.slice(0, 120)
 }
 
+const YA_REGISTRADO = 'Este dispositivo ya está registrado.'
+
+/** El navegador indica la causa en el nombre del error y Supabase en el mensaje: se usan los dos. */
+const textoError = (error?: { name?: string; message?: string } | null) => (error ? `${error.name ?? ''} ${error.message ?? ''}` : undefined)
+
 const traducirError = (mensaje: string | undefined): string => {
   const m = (mensaje || '').toLowerCase()
-  if (m.includes('notallowed') || m.includes('cancel') || m.includes('abort')) return 'Operación biométrica cancelada.'
+  if (m.includes('notallowed') || m.includes('not allowed') || m.includes('timed out') || m.includes('cancel') || m.includes('abort')) return 'Operación biométrica cancelada.'
   if (m.includes('disabled') || m.includes('not enabled')) {
     return 'La biometría no está habilitada en el servidor. El administrador debe activar Passkeys en Supabase.'
   }
-  if (m.includes('invalidstate') || m.includes('already') || m.includes('previously registered')) return 'Este dispositivo ya está registrado.'
+  if (m.includes('invalidstate') || m.includes('already') || m.includes('previously registered')) return YA_REGISTRADO
   if (m.includes('securityerror') || m.includes('rp id') || m.includes('relying party') || m.includes('origin')) {
     return 'El dominio de la app no coincide con el configurado para Passkeys en Supabase (Relying Party ID / orígenes permitidos).'
   }
@@ -94,7 +100,8 @@ export const iniciarSesionConPasskey = async (): Promise<{ exitoso: boolean; err
   if (estado !== 'disponible') return { exitoso: false, error: MENSAJES_BIOMETRIA[estado] }
   try {
     const { data, error } = await supabase.auth.signInWithPasskey()
-    if (error || !data?.session) return { exitoso: false, error: traducirError(error?.message) }
+    if (error || !data?.session) return { exitoso: false, error: traducirError(textoError(error)) }
+    recordarHuella(data.session.user.id)
     return { exitoso: true }
   } catch (err) {
     return { exitoso: false, error: traducirError(err instanceof Error ? `${err.name} ${err.message}` : String(err)) }
@@ -102,12 +109,19 @@ export const iniciarSesionConPasskey = async (): Promise<{ exitoso: boolean; err
 }
 
 /** Registra la biometría del dispositivo actual para el usuario autenticado. */
-export const registrarPasskey = async (): Promise<{ exitoso: boolean; error?: string }> => {
+export const registrarPasskey = async (): Promise<{ exitoso: boolean; yaRegistrado?: boolean; error?: string }> => {
   const estado = await diagnosticarBiometria()
   if (estado !== 'disponible') return { exitoso: false, error: MENSAJES_BIOMETRIA[estado] }
   try {
     const { data, error } = await supabase.auth.registerPasskey()
-    if (error || !data) return { exitoso: false, error: traducirError(error?.message) }
+    const { data: sesion } = await supabase.auth.getSession()
+    if (error || !data) {
+      const texto = traducirError(textoError(error))
+      const yaRegistrado = texto === YA_REGISTRADO
+      if (yaRegistrado && sesion.session) recordarHuella(sesion.session.user.id)
+      return { exitoso: false, yaRegistrado, error: texto }
+    }
+    if (sesion.session) recordarHuella(sesion.session.user.id)
     await supabase.auth.passkey.update({ passkeyId: data.id, friendlyName: detectarNombreDispositivo() })
     return { exitoso: true }
   } catch (err) {
@@ -133,5 +147,19 @@ export const revocarPasskey = async (passkeyId: string): Promise<{ exitoso: bool
     return { exitoso: true }
   } catch (err) {
     return { exitoso: false, error: traducirError(err instanceof Error ? err.message : String(err)) }
+  }
+}
+
+/**
+ * ¿Hay que pedirle a esta cuenta que active la huella? Solo si no tiene ninguna y este equipo puede
+ * registrarla. Ante cualquier duda (sin red, equipo sin lector) no se bloquea la entrada.
+ */
+export const debeActivarHuella = async (): Promise<boolean> => {
+  try {
+    if (!(await tieneAutenticadorPlataforma()) || !(await passkeysDisponibles())) return false
+    const { data, error } = await supabase.auth.passkey.list()
+    return !error && Array.isArray(data) && data.length === 0
+  } catch {
+    return false
   }
 }

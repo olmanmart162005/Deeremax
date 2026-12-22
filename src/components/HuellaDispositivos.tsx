@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Fingerprint, Laptop, Loader2, Plus, RefreshCw, Smartphone, Trash2 } from 'lucide-react'
 import type { PasskeyRegistrada } from '../types'
 import { fechaCorta } from '../lib/formato'
-import { olvidarConfiguracionAuth } from '../lib/supabase'
+import { olvidarConfiguracionAuth, supabase } from '../lib/supabase'
+import { olvidarHuella } from '../services/huellaDispositivo'
 import {
   detectarNombreDispositivo,
   diagnosticarBiometria,
@@ -75,6 +76,8 @@ export function HuellaDispositivos({
     setOcupado(pk.id)
     const res = await revocarPasskey(pk.id)
     if (res.exitoso) {
+      const { data } = await supabase.auth.getSession()
+      if (passkeys.length <= 1 && data.session) olvidarHuella(data.session.user.id)
       onNotificarExito('Huella quitada.')
       await onRegistrarAuditoria('BIOMETRIA_REVOCADA', `Se quitó la huella de ${nombre}.`)
       await cargar()

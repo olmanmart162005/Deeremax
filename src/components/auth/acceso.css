@@ -253,11 +253,7 @@ html.dark .dml .dml-input:focus { background: rgba(255, 255, 255, 0.1); }
 .dml button.dml-ojo:hover { background: rgba(47, 145, 57, 0.1); color: var(--dml-verde); }
 .dml-ojo:focus-visible { outline: 2px solid #2f9139; }
 
-.dml-fila { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: -0.15rem 0 0.35rem; white-space: nowrap; }
-.dml label.dml-check { flex-direction: row; margin: 0; font-weight: 500;
-}
-.dml-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; color: var(--dml-tinta-2); cursor: pointer; }
-.dml-check input { width: 18px; height: 18px; accent-color: #1f7a2e; margin: 0; }
+.dml-fila { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; margin: -0.15rem 0 0.35rem; white-space: nowrap; }
 .dml button.dml-enlace { border: 0; background: none; box-shadow: none; min-height: 0; padding: 0.3rem 0; color: var(--dml-verde); font-size: 0.82rem; font-weight: 650; cursor: pointer; }
 html.dark .dml button.dml-enlace { color: #8fd36b; }
 .dml button.dml-enlace:hover { text-decoration: underline; background: none; }
@@ -299,6 +295,11 @@ html.dark .dml-alerta .info-text { color: #9fe07a; }
 }
 html.dark .dml .dml-boton-vidrio { color: #b9eb9b; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }
 
+.dml-exito { margin: 0 0 1rem; padding: 0.75rem 0.95rem; border-radius: 14px; background: rgba(47, 145, 57, 0.13); color: var(--dml-verde); font-size: 0.9rem; font-weight: 600; line-height: 1.4; }
+.dml-huella { display: grid; place-items: center; width: 84px; height: 84px; margin: 0 auto 1rem; border-radius: 26px; background: rgba(47, 145, 57, 0.13); color: var(--dml-verde); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+html.dark .dml-huella { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+.dml button.dml-enlace-centro { display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; min-height: 44px; margin-top: 0.35rem; }
+.dml-solo-huella .dml-alerta { text-align: center; margin: 0.5rem 0 0; }
 .dml-ayuda { margin: 0 0 1rem; font-size: 0.9rem; line-height: 1.5; color: var(--dml-tinta-2); }
 .dml-aviso { display: flex; gap: 0.75rem; align-items: flex-start; margin-bottom: 0.75rem; color: var(--dml-tinta-2); font-size: 0.92rem; line-height: 1.5; }
 .dml-aviso p { margin: 0; }
@@ -329,11 +330,6 @@ html.dark .dml-aviso-icono { color: #f2cf5a; }
   .dml-volver { left: 2rem; top: 1.8rem; }
   .dml-tema { right: 2rem; top: 1.8rem; }
   .dml-pie { display: block; position: absolute; left: 0; right: 0; bottom: 1.2rem; margin: 0; text-align: center; font-size: 0.78rem; color: var(--dml-tinta-2); z-index: 2; }
-}
-@media (max-width: 400px) {
-  .dml-fila { gap: 0.4rem; }
-  .dml .dml-check, .dml button.dml-enlace { font-size: 0.78rem; letter-spacing: -0.01em; }
-  .dml-fila:has(.dml-check) { flex-wrap: wrap; }
 }
 @media (max-width: 719px) {
   .dml { --dml-logo-y: max(120px, calc((100dvh - var(--dml-hoja-h, 480px)) / 2)); }

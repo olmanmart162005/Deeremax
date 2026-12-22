@@ -82,3 +82,9 @@ Las huellas quedan ligadas a ese dominio: si cambia, cada persona tiene que regi
 
 En Supabase → Authentication → URL Configuration: Site URL `https://deeremax.vercel.app` y Redirect URL
 `https://deeremax.vercel.app/**`. Con el valor de fábrica (`localhost:3000`) el enlace del correo no abre.
+
+## Entrada con huella y cierre por inactividad
+
+- Una cuenta sin huella debe activarla al entrar; después la app vuelve al login para entrar con ella.
+- Donde ya funcionó, el login pide la huella directamente. La contraseña queda como respaldo ("No puedo usar mi huella").
+- La sesión se cierra a los 15 minutos sin uso (`src/services/inactividad.ts`), también si la app estaba cerrada.

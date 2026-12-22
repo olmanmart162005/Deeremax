@@ -9,30 +9,9 @@ export const supabaseConfigError = !supabaseUrl || !supabasePublishableKey
   ? 'Faltan variables de Supabase: VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY (o VITE_SUPABASE_ANON_KEY).'
   : null
 
-/**
- * "Recordar mi sesión":
- *  - activado  -> la sesión de Supabase se guarda en localStorage (sobrevive al cerrar el navegador)
- *  - desactivado -> se guarda en sessionStorage (se elimina al cerrar la pestaña/navegador)
- * La preferencia en sí no es sensible y se guarda en localStorage.
- */
-const CLAVE_RECORDAR = 'deeremax_recordar_sesion'
+const CLAVE_SESION = 'deeremax-auth'
 
-export const obtenerPreferenciaRecordar = (): boolean => {
-  try {
-    return localStorage.getItem(CLAVE_RECORDAR) !== 'false'
-  } catch {
-    return true
-  }
-}
-
-export const guardarPreferenciaRecordar = (recordar: boolean) => {
-  try {
-    localStorage.setItem(CLAVE_RECORDAR, recordar ? 'true' : 'false')
-  } catch {
-    // almacenamiento no disponible (modo privado): se usa el comportamiento por defecto
-  }
-}
-
+/** La sesión vive en localStorage y se cierra a los 15 minutos sin uso (ver services/inactividad.ts). */
 const almacenSesion: SupportedStorage = {
   getItem: (key) => {
     try {
@@ -43,13 +22,8 @@ const almacenSesion: SupportedStorage = {
   },
   setItem: (key, value) => {
     try {
-      if (obtenerPreferenciaRecordar()) {
-        localStorage.setItem(key, value)
-        sessionStorage.removeItem(key)
-      } else {
-        sessionStorage.setItem(key, value)
-        localStorage.removeItem(key)
-      }
+      localStorage.setItem(key, value)
+      sessionStorage.removeItem(key)
     } catch {
       // ignorar
     }
@@ -76,7 +50,7 @@ export const supabase = supabaseConfigError
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        storageKey: 'deeremax-auth',
+        storageKey: CLAVE_SESION,
         storage: almacenSesion,
         experimental: { passkey: true },
       },
@@ -116,4 +90,15 @@ export const obtenerConfiguracionAuth = (): Promise<ConfiguracionAuthPublica> =>
 /** Obliga a leer de nuevo la configuración (p. ej. después de activar Passkeys en Supabase). */
 export const olvidarConfiguracionAuth = () => {
   configuracionAuthCache = null
+}
+
+/** Cierra la sesión de este dispositivo aunque no haya internet. */
+export const cerrarSesionLocal = async () => {
+  try {
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    if (!error) return
+  } catch {
+    // sin red
+  }
+  almacenSesion.removeItem(CLAVE_SESION)
 }

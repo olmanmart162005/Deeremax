@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { BarChart3, Check, ClipboardList, Home, Landmark, Monitor, Moon, RotateCcw, Settings, Sun, Timer, Users } from 'lucide-react'
 import { aplicarTema, guardarPreferenciaTema, leerPreferenciaTema, resolverTema, type ModoTema } from '../../lib/tema'
 import { COLOR_PREDETERMINADO, COLORES, construirTokens, esHex, guardarColorAcento, leerColorAcento } from '../../lib/apariencia'
-import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar } from '../../lib/supabase'
 import { HuellaDispositivos } from '../HuellaDispositivos'
 import { IsotipoDeereMax } from '../auth/MarcaDeereMax'
 import { BUILD_APP, VERSION_APP } from '../../lib/version'
@@ -34,7 +33,6 @@ export function Configuracion({
   const [guardado, setGuardado] = useState<Apariencia>(leerGuardado)
   const [a, setA] = useState<Apariencia>(guardado)
   const [hex, setHex] = useState(guardado.color)
-  const [recordar, setRecordar] = useState(obtenerPreferenciaRecordar)
 
   // Si el tema cambia desde el botón del encabezado, se sincroniza aquí.
   useEffect(() => {
@@ -228,14 +226,10 @@ export function Configuracion({
           <li>
             <span className="dm-ajuste-icono" aria-hidden="true"><Timer size={18} /></span>
             <div>
-              <strong>Recordar la sesión en este dispositivo</strong>
-              <small>Si lo desactivas, la sesión se cerrará al cerrar el navegador (aplica desde el próximo inicio de sesión).</small>
+              <strong>Cierre automático a los 15 minutos</strong>
+              <small>Si dejas de usar DeereMax por 15 minutos, la sesión se cierra y tendrás que entrar de nuevo.</small>
             </div>
-            <label className="dm-switch">
-              <input type="checkbox" checked={recordar} onChange={(e) => { setRecordar(e.target.checked); guardarPreferenciaRecordar(e.target.checked); onGuardado('Preferencia de sesión guardada.') }} />
-              <span aria-hidden="true" />
-              <span className="sr-only">Recordar sesión</span>
-            </label>
+            <span className="dm-chip dm-chip-ok">Activo</span>
           </li>
         </ul>
       </article>

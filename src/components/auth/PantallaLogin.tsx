@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Eye, EyeOff, Fingerprint, Loader2, LockKeyhole, Mail, Send } from 'lucide-react'
-import { guardarPreferenciaRecordar, obtenerPreferenciaRecordar, supabase } from '../../lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { diagnosticarBiometria, iniciarSesionConPasskey, MENSAJES_BIOMETRIA, type EstadoBiometria } from '../../services/passkeys'
 import { solicitarRecuperacion } from '../../services/recuperacion'
+import { hayHuellaEnDispositivo } from '../../services/huellaDispositivo'
 import { AccesoVidrio } from './AccesoVidrio'
 
 const MAX_INTENTOS = 5
@@ -10,6 +11,8 @@ const BLOQUEO_MS = 30_000
 
 type Props = {
   mensajeInicial?: string | null
+  /** Aviso positivo, p. ej. tras activar la huella. */
+  avisoInicial?: string | null
 }
 
 /**
@@ -17,15 +20,16 @@ type Props = {
  * Se eliminó el acceso alternativo con contraseña fija "123456" y los usuarios
  * simulados que permitían entrar a la interfaz sin autenticación real.
  */
-export function PantallaLogin({ mensajeInicial }: Props) {
+export function PantallaLogin({ mensajeInicial, avisoInicial }: Props) {
   const [modo, setModo] = useState<'login' | 'recuperar'>('login')
+  // Donde ya funcionó la huella, el login la pide directamente; la contraseña queda como respaldo.
+  const [conHuella, setConHuella] = useState(hayHuellaEnDispositivo)
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [error, setError] = useState(mensajeInicial ?? '')
   const [info, setInfo] = useState('')
   const [procesando, setProcesando] = useState(false)
   const [mostrarContrasena, setMostrarContrasena] = useState(false)
-  const [recordarme, setRecordarme] = useState(obtenerPreferenciaRecordar)
   const [estadoBiometria, setEstadoBiometria] = useState<EstadoBiometria | null>(null)
   const [intentosFallidos, setIntentosFallidos] = useState(0)
   const [bloqueadoHasta, setBloqueadoHasta] = useState(0)
@@ -33,7 +37,11 @@ export function PantallaLogin({ mensajeInicial }: Props) {
 
   useEffect(() => {
     let vivo = true
-    void diagnosticarBiometria().then((estado) => vivo && setEstadoBiometria(estado))
+    void diagnosticarBiometria().then((estado) => {
+      if (!vivo) return
+      setEstadoBiometria(estado)
+      if (estado !== 'disponible') setConHuella(false)
+    })
     return () => {
       vivo = false
     }
@@ -58,7 +66,6 @@ export function PantallaLogin({ mensajeInicial }: Props) {
     }
 
     setProcesando(true)
-    guardarPreferenciaRecordar(recordarme)
     const { error: authError } = await supabase.auth.signInWithPassword({
       email: correo.trim().toLowerCase(),
       password: contrasena,
@@ -110,10 +117,9 @@ export function PantallaLogin({ mensajeInicial }: Props) {
       return
     }
     setProcesando(true)
-    guardarPreferenciaRecordar(recordarme)
     const res = await iniciarSesionConPasskey()
     setProcesando(false)
-    if (!res.exitoso && res.error && !res.error.includes('cancelada')) setError(res.error)
+    if (!res.exitoso && res.error) setError(res.error.includes('cancelada') ? 'No se completó. Toca el botón para intentarlo otra vez.' : res.error)
   }
 
   const irA = (m: 'login' | 'recuperar') => {
@@ -127,10 +133,22 @@ export function PantallaLogin({ mensajeInicial }: Props) {
     <AccesoVidrio
       vista={modo}
       titulo={enLogin ? 'Bienvenido de nuevo' : 'Recuperar acceso'}
-      detalle={enLogin ? 'Entra con tu correo de DeereMax.' : 'Te enviamos un enlace seguro a tu correo.'}
+      detalle={enLogin ? (conHuella ? 'Entra con tu huella o Face ID.' : 'Entra con tu correo de DeereMax.') : 'Te enviamos un enlace seguro a tu correo.'}
       onVolver={() => irA('login')}
     >
       <div className="dml-panel dml-panel-login" aria-hidden={!enLogin}>
+        {avisoInicial && !error && <p className="dml-exito" role="status">{avisoInicial}</p>}
+        {conHuella ? (
+          <div className="dml-solo-huella">
+            <button type="button" className="dml-boton login-biometria" onClick={onBiometria} disabled={procesando} tabIndex={enLogin ? 0 : -1}>
+              {procesando ? <><Loader2 size={18} className="dml-giro" aria-hidden="true" /> Verificando…</> : <><Fingerprint size={20} aria-hidden="true" /> Entrar con huella o Face ID</>}
+            </button>
+            <div role="alert" aria-live="assertive" className="dml-alerta">{error && enLogin ? <span className="error-text">{error}</span> : null}</div>
+            <button type="button" className="dml-enlace dml-enlace-centro" onClick={() => { setError(''); setConHuella(false) }} tabIndex={enLogin ? 0 : -1}>
+              No puedo usar mi huella
+            </button>
+          </div>
+        ) : (
         <form className="login-form" onSubmit={onSubmit}>
           <div className="dml-campo">
             <label htmlFor="dml-correo" className="dml-etiqueta">Correo electrónico</label>
@@ -184,10 +202,6 @@ export function PantallaLogin({ mensajeInicial }: Props) {
           </div>
 
           <div className="dml-fila">
-            <label className="dml-check">
-              <input type="checkbox" checked={recordarme} onChange={(e) => setRecordarme(e.target.checked)} tabIndex={enLogin ? 0 : -1} />
-              <span>Recordar mi sesión</span>
-            </label>
             <button type="button" className="dml-enlace" onClick={() => irA('recuperar')} tabIndex={enLogin ? 0 : -1}>
               ¿Olvidaste tu contraseña?
             </button>
@@ -211,6 +225,7 @@ export function PantallaLogin({ mensajeInicial }: Props) {
             </button>
           )}
         </form>
+        )}
       </div>
 
       <div className="dml-panel dml-panel-recuperar" aria-hidden={enLogin}>
