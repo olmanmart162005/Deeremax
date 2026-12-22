@@ -19,9 +19,38 @@ async function leerVersionPublicada(): Promise<InfoVersion | null> {
   }
 }
 
+// Se anota si el service worker nuevo ya tomó el control antes de tocar "Actualizar".
+let controlNuevo = false
+if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    controlNuevo = true
+  })
+}
+
+/**
+ * Espera a que la versión nueva esté descargada y activa. `registration.update()` termina antes de que
+ * aparezca el service worker nuevo; recargar en ese momento volvía a abrir la versión vieja.
+ */
+async function esperarVersionInstalada() {
+  const sw = navigator.serviceWorker
+  const reg = await sw?.getRegistration()
+  if (!reg || controlNuevo) return
+  await new Promise<void>((resolve) => {
+    let limite = window.setTimeout(resolve, 3000) // no hay nada nuevo que instalar
+    const descargando = () => {
+      window.clearTimeout(limite)
+      limite = window.setTimeout(resolve, 30_000)
+    }
+    sw.addEventListener('controllerchange', () => resolve(), { once: true })
+    reg.addEventListener('updatefound', descargando, { once: true })
+    if (reg.installing || reg.waiting) descargando()
+    void reg.update().catch(() => resolve())
+  })
+}
+
 /**
  * Detecta si se publicó una compilación nueva (al abrir, al volver a la app y cada 5 min).
- * `actualizar` descarga el nuevo service worker y recarga la página con la versión nueva.
+ * `actualizar` espera a que la versión nueva quede instalada y recarga la página.
  */
 export function useNuevaVersion() {
   const [nueva, setNueva] = useState<InfoVersion | null>(null)
@@ -50,24 +79,9 @@ export function useNuevaVersion() {
   const actualizar = useCallback(async () => {
     setActualizando(true)
     try {
-      const reg = await navigator.serviceWorker?.getRegistration()
-      if (reg) {
-        await reg.update()
-        const pendiente = reg.installing ?? reg.waiting
-        if (pendiente) {
-          // El service worker nuevo toma el control solo (autoUpdate); se espera un máximo de 6 s.
-          await new Promise<void>((resolve) => {
-            const fin = window.setTimeout(resolve, 6000)
-            navigator.serviceWorker.addEventListener('controllerchange', () => {
-              window.clearTimeout(fin)
-              resolve()
-            }, { once: true })
-            pendiente.postMessage?.({ type: 'SKIP_WAITING' })
-          })
-        }
-      }
+      await esperarVersionInstalada()
     } catch {
-      // sin service worker: basta con recargar
+      // sin service worker o sin red: basta con recargar
     }
     window.location.reload()
   }, [])

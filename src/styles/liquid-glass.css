@@ -672,7 +672,7 @@ html.dark .dm-actualizacion { color: #ecf3ec; background: rgba(14, 30, 20, 0.82)
 @media (prefers-reduced-motion: reduce) { .dm-actualizacion { animation: none; } }
 .menu-version { margin: 2px 0 0; text-align: center; font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .dm-version-app { margin: 4px 0 0; text-align: center; font-size: 0.76rem; color: var(--text-muted); }
-.dm-actualizacion-texto span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-actualizacion-texto span { overflow-wrap: anywhere; }
 
 /* ==============================================================================
    Hoja "Más" estilo iOS (igual que ELIXPIX)
